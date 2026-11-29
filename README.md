@@ -68,6 +68,10 @@ The emulator running **Donald Duck - Goin' Quackers (Game Boy Color)**, demonstr
 
 ## ✨ Current status
 
+
+**Status legend:**  
+✅ Implemented | 🧪 Implemented and independently tested | 🚧 In progress | ⬜ Planned
+
 | Component | Status | Notes |
 |---|:---:|---|
 | ROM loading and header parsing | ✅ | Title, Game Boy / Color mode, cartridge type, and ROM size |
@@ -80,6 +84,14 @@ The emulator running **Donald Duck - Goin' Quackers (Game Boy Color)**, demonstr
 | Joypad input | ✅ | Keyboard and SDL2 game controllers; PS4 DualShock 4 tested over USB |
 | Cartridge controllers | ✅ | MBC1, MBC3, and MBC5 ROM/RAM bank switching |
 | Game Boy Color | ✅ | Banked VRAM/WRAM and speed switch implemented; color palettes, tile attributes, and other CGB features implemented |
+| Background FIFO | ✅ | Circular pixel buffer with CGB metadata support |
+| Background Fetcher | ✅ | Dot-based tile fetching and 2BPP pixel decoding |
+| Progressive GDMA/HDMA | ✅ | Progressive byte transfers, CPU suspension, VRAM banking, and HBlank synchronization |
+| Sprite Fetcher | 🧪 | Standalone implementation validated by 13 automated tests |
+| Object FIFO | 🧪 | Standalone implementation validated by 9 automated tests |
+| Sprite Pipeline Integration | ✅ | Integration of Sprite Fetcher and Object FIFO into PPU Mode 3 |
+| Pixel Priority Mixer | ✅ | Unified Background, Window, and Object pixel composition |
+| Cycle-accurate PPU timing | 🚧 | Progressive improvements to pixel fetching and hardware synchronization |
 | APU (audio) | 🚧 | The 4 sound channels |
 | Saves (battery-backed RAM) | ⬜ | Persistent cartridge RAM and save files not implemented yet |
 
@@ -173,6 +185,43 @@ Open `acid.png` and compare it with the [reference image](https://github.com/mat
 
 ### Automated Testing Infrastructure
 
+### Sprite Pipeline Tests
+
+The sprite rendering infrastructure introduces two independent hardware-oriented modules: the Sprite Fetcher and the Object FIFO.
+
+Both components are validated through automated native C tests executed using Python.
+
+```bash
+python3 tests/test_obj_fifo.py
+python3 tests/test_sprite_fetcher.py
+```
+
+| Test suite | Tests | Status |
+|---|:---:|:---:|
+| Object FIFO | 9 | 9/9 passing |
+| Sprite Fetcher | 13 | 13/13 passing |
+| **Total** | **22** | **100% passing** |
+
+**Validation coverage:**
+
+- [x] FIFO initialization and circular buffer operations
+- [x] Sprite transparency
+- [x] DMG coordinate-based priority
+- [x] CGB OAM-based priority
+- [x] Pixel alignment and clipping
+- [x] OAM scanline selection
+- [x] Ten-sprite scanline limit
+- [x] 2BPP sprite decoding
+- [x] Horizontal and vertical flipping
+- [x] VRAM bank selection
+- [x] DMG and CGB palette selection
+- [x] 8x8 and 8x16 sprite addressing
+- [x] Six-dot base fetch timing
+- [ ] Full PPU pipeline integration
+- [ ] Hardware-accurate sprite fetch penalties
+
+**Current status:** All 22 standalone sprite component tests are passing. Integration into the PPU rendering pipeline remains under development.
+
 A Python-based testing environment has been introduced using pytest and ctypes, allowing automated testing of the emulator's C components.
 
 Current test coverage inclues:
@@ -188,27 +237,36 @@ The test infrastructure compiles the relevant C sources into a temporary shared 
 - **HDMA and PPU integration**: Automatic transfers during visible HBlank periods and transfer restrictions during VBlank.
 - **CPU Stall**: CPU execution suspension, program counter preservation, cycle accounting, and execution resumption.
 - **Double-speed DMA timing**: CPU Stall duration validation in both normal and double-speed modes.
+- **Object FIFO**: Initialization, circular buffer management, overflow and underflow protection, transparency, DMG/CGB priority resolution, pixel alignment, and clipping.
+- **Sprite Fetcher**: OAM scanline selection, ten-sprite limit, 2BPP decoding, horizontal and vertical flapping, VRAM bank selection, DMG/CGB palettes, 8x16 sprite addressing, and six-dot fetch timing.
+- **Progressive VRAM DMA**: Byte-by-byte transfers, consecutive GDMA blocks, progressive HBlank DMA, VRAM bank selection, transfer cancellation, and 32-dot block timing.
+
+The testing infrasctructure combines Python, pytest, ctypes, and native C test executables compiled with GCC. This approach allows individual hardware components to be validated independently before integration into the main emulator pipeline.
+
 
 ### CGB VRAM DMA Tests
 
-The DMA test suite uses Python and GCC to compile and execute native C tests against the emulator's implementation.
+The DMA controller implements progressive VRAM transfers instead of instantaneous block copying.
+
+The current implementation transfers one byte every two PPU dots, completing each 16-byte block in 32 dots.
 
 ```bash
-python3 tests/test_hdma.py
-python3 tests/test_hdma_ppu.py
+python3 tests/test_hdma_progressive.py
 ```
 
-Current test results:
+| Test | Status |
+|---|:---:|
+| Progressive GDMA | Passing |
+| Consecutive GDMA blocks | Passing |
+| Progressive HBlank DMA | Passing |
+| Progressive VRAM bank selection | Passing |
+| Progressive HDMA cancellation | Passing |
+| 32-dot block timing | Passing |
 
-- [x] GDMA, VRAM bank and stall
-- [x] HBlank blocks and completion
-- [x] Cancellation between blocks
-- [x] One block per visible HBlank
-- [x] No HBlank transfer during VBlank
-- [x] Normal-speed stall
-- [x] Double-speed stall
+**Progressive DMA test status:** 6/6 passing.
 
-**Test status:** 7/7 automated DMA tests passing.
+**Legacy integration tests:** The original HDMA and PPU integration tests are being updated to reflect the progressive transfer model.
+
 
 ### Development Environment
 | Language | Build system | Graphics | Testing | Development environment
@@ -242,7 +300,7 @@ Check the printed cartridge type and test ROM behavior. MBC3 RTC ticking/latchin
 - **BANKED WRAM**: Support for eight 4 KB WRAM banks, controlled through SVBK (0xFF70).
 - **CGB Palette RAM**: Implementation and correction of Background and Object Palette RAM.
 - **Color palette rendering**: RGB555-to-RGBA color conversion and improved CGB palette handlibg.
-- **Background palettes**: Support for eight sprite palettes, each containing four colors.
+- **CGB Background and Object Palettes**: Eight background palettes and eight object palettes, each containing four RGB555 color entries.
 - **KEY1 speed switching**: CGB double-speed mode support.
 - **OPRI register**: CGB object priority control.
 - **CGB VRAM DMA Controller**: Dedicated DMA module with support for General Purpose DMA (GDMA) and HBlank DMA (HDMA).
@@ -254,6 +312,13 @@ Check the printed cartridge type and test ROM behavior. MBC3 RTC ticking/latchin
 - **DMA Cycle Accounting**: Basic timing model using 32 PPU dots per block, equivalent to 32 CPU T-cycles in normal-speed mode and 64 in double-speed mode.
 - **DMA and PPU Synchronization**: Integration with PPU mode transitions and the main emulator execution loop.
 - **Automated DMA Validation**: Seven passing unit and integration tests covering DMA behavior and CPU suspension.
+- **Progressive VRAM DMA**: Byte-by-byte data transfers synchronized with PPU dot timing.
+- **Progressive GDMA**: Consecutive block transfers while CPU instruction execution remains suspended.
+- **Progressive HBlank DMA**: Incremental 16-byte transfers during visible HBlank periods.
+- **Sprite Fetcher**: Independent state machine for sprite tile fetching and 2BPP pixel decoding.
+- **Object FIFO**: Eight-pixel circular buffer supporting transparency, clipping, pixel alignment, and overlapping sprite resolution.
+- **DMG/CGB Object Priority**: Coordinate-based and OAM-index-based sprite priority resolution.
+- **Sprite Attributes**: Support for horizontal and vertical flapping palette selection, VRAM banking, and 8x16 sprite addressing.
 
 ## 🗂️ Project structure
 
@@ -261,25 +326,28 @@ Check the printed cartridge type and test ROM behavior. MBC3 RTC ticking/latchin
 .
 ├── Makefile
 ├── README.md
+├── comandos_importantes.txt
 ├── docs
 │   └── images
+├── gbemu
+├── roms
+│   ├── dmg-acid2.gb
+│   ├── gb-test-roms
+│   ├── joytest.gb
+│   ├── joytest.gb:Zone.Identifier
+│   ├── metroid2.gb
+│   ├── pokemon_gold_version.gbc
+│   ├── quackers.gbc
+│   ├── quackers.gbc:Zone.Identifier
+│   ├── rayman.gbc
+│   └── tetris.gb
 ├── src
 │   ├── cart.c
 │   ├── cart.h
 │   ├── cartridge
-│   │   ├── cartridge.c
-│   │   ├── cartridge.h
-│   │   ├── mbc1.c
-│   │   ├── mbc1.h
-│   │   ├── mbc3.c
-│   │   ├── mbc3.h
-│   │   ├── mbc5.c
-│   │   └── mbc5.h
 │   ├── cpu.c
 │   ├── cpu.h
 │   ├── dma
-│   │   ├── hdma.c
-│   │   └── hdma.h
 │   ├── input.c
 │   ├── input.h
 │   ├── joypad.c
@@ -290,27 +358,25 @@ Check the printed cartridge type and test ROM behavior. MBC3 RTC ticking/latchin
 │   ├── png.c
 │   ├── png.h
 │   ├── ppu
-│   │   ├── fetcher.c
-│   │   ├── fetcher.h
-│   │   ├── fifo.c
-│   │   ├── fifo.h
-│   │   ├── ppu.c
-│   │   └── ppu.h
 │   ├── timer.c
 │   └── timer.h
 └── tests
+    ├── __pycache__
     ├── conftest.py
     ├── make_joytest.py
     ├── ppu_test_utils.py
     ├── test_dualshock.py
     ├── test_hdma.py
     ├── test_hdma_ppu.py
+    ├── test_hdma_progressive.py
     ├── test_input.py
+    ├── test_obj_fifo.py
     ├── test_palette_ram.py
     ├── test_ppu_fetcher.py
     ├── test_ppu_fifo.py
     ├── test_ppu_pipeline.py
-    └── test_ppu_rendering.py
+    ├── test_ppu_rendering.py
+    └── test_sprite_fetcher.py
 ```
 
 ## 🧠 How it works
