@@ -424,7 +424,7 @@ gbemu/
 Generated executables, local ROMs, virtual environments, and caches are omitted from this overview.
 
 ## 🏗️ System Architecture
-
+I used [Mermaid](https://mermaid.js.org/) to visualize how the emulator's hardware components interact with each other.
 ```mermaid
 flowchart TD
     MAIN[Main Execution Loop]
