@@ -3,6 +3,9 @@
 
 #include <string.h>
 
+/* Forward declarations */
+static int tick_sprite_pipeline(Ppu *p, int ly);
+
 /* Video registers */
 #define REG_IF 0x0F
 #define REG_LCDC 0x40
@@ -63,6 +66,23 @@ static void update_stat(Ppu *p)
     p->stat_line = line;
 }
 
+// Clean pipeline state behind scanlines when LCD is off.
+static void reset_sprite_pipeline(Ppu *p)
+{
+    obj_fifo_clear(&p->obj_fifo);
+
+    sprite_fetcher_reset(&p->sprite_fetcher);
+
+    memset(
+        p->line_sprites,
+        0,
+        sizeof(p->line_sprites)
+    );
+
+    p->sprite_count = 0;
+    p->sprite_fetched_mask = 0;
+}
+
 static void set_mode(Ppu *p, int mode)
 {
     int previous_mode = p->mode;
@@ -112,6 +132,7 @@ static void begin_transfer(Ppu *p, int ly)
     uint8_t scx = m->io[REG_SCX];
     uint8_t scy = m->io[REG_SCY];
 
+    // Reset background pipeline.
     ppu_fifo_clear(&p->bg_fifo);
 
     ppu_fetcher_init(
@@ -119,6 +140,14 @@ static void begin_transfer(Ppu *p, int ly)
         scx & 0xF8,
         (uint8_t)(ly + scy),
         0);
+
+    // Reset object pipeline.
+    reset_sprite_pipeline(p);
+
+    p->sprite_count = sprite_fetcher_select(
+        m,
+        ly,
+        p->line_sprites);
 
     p->output_x = 0;
     p->fetch_discard = scx & 7;
@@ -128,7 +157,7 @@ static void begin_transfer(Ppu *p, int ly)
     memset(p->bg_prio, 0, sizeof(p->bg_prio));
 }
 
-/* Start fetching the Window when its screen position is reached. */
+// Start fetching the Window when its screen position is reached.
 static void try_start_window(Ppu *p, int ly)
 {
     Mem *m = p->mem;
@@ -176,26 +205,118 @@ static void try_start_window(Ppu *p, int ly)
     (void)ly;
 }
 
+static void output_mixed_pixel(
+    Ppu *p,
+    int ly,
+    MixerBgPixel bg)
+{
+    Mem *m = p->mem;
+
+    uint8_t lcdc = m->io[REG_LCDC];
+
+    ObjPixel obj = {0};
+
+    const ObjPixel *obj_ptr = NULL;
+
+    /*
+     * Consume one object pixel for each
+     * visible screen pixel.
+     */
+    if (obj_fifo_pop(&p->obj_fifo, &obj))
+        obj_ptr = &obj;
+
+    MixedPixel mixed = pixel_mixer_mix(
+        bg,
+        obj_ptr,
+        lcdc,
+        m->cgb);
+
+    uint32_t color;
+
+    if (m->cgb)
+    {
+        const uint8_t *palette_ram =
+            mixed.source == PIXEL_SOURCE_OBJ
+                ? m->obj_pal
+                : m->bg_pal;
+
+        color = cgb_color(
+            palette_ram,
+            mixed.palette,
+            mixed.color_id);
+    }
+    else
+    {
+        if (mixed.source == PIXEL_SOURCE_OBJ)
+        {
+            uint8_t palette =
+                mixed.palette
+                    ? m->io[REG_OBP1]
+                    : m->io[REG_OBP0];
+
+            int shade =
+                (palette >> (mixed.color_id * 2)) & 3;
+
+            color = shades[shade];
+        }
+        else if (!(lcdc & LCDC_BG_ON))
+        {
+            color = shades[0];
+        }
+        else
+        {
+            uint8_t palette = m->io[REG_BGP];
+
+            int shade =
+                (palette >> (mixed.color_id * 2)) & 3;
+
+            color = shades[shade];
+        }
+    }
+
+    int x = p->output_x;
+
+    p->bg_id[x] = bg.color_id;
+    p->bg_prio[x] = bg.priority;
+
+    p->fb[ly * LCD_W + x] = color;
+
+    p->output_x++;
+}
+
 static void output_bg_pixel(Ppu *p, int ly)
 {
     Mem *m = p->mem;
 
     uint8_t lcdc = m->io[REG_LCDC];
 
-    int cgb = m->cgb;
-    int bg_on = cgb || (lcdc & LCDC_BG_ON);
+    int bg_on =
+        m->cgb || (lcdc & LCDC_BG_ON);
 
+    /*
+     * Sprite fetching temporarily stalls
+     * the background pipeline.
+     */
+    if (tick_sprite_pipeline(p, ly))
+        return;
+
+    /*
+     * DMG background disabled.
+     * Objects can still be rendered.
+     */
     if (!bg_on)
     {
-        p->bg_id[p->output_x] = 0;
-        p->bg_prio[p->output_x] = 0;
+        MixerBgPixel bg = {0};
 
-        p->fb[ly * LCD_W + p->output_x] = shades[0];
+        output_mixed_pixel(p, ly, bg);
 
-        p->output_x++;
         return;
     }
 
+    /*
+     * Window activation only resets
+     * the background pipeline.
+     */
     try_start_window(p, ly);
 
     ppu_fetcher_tick(
@@ -205,12 +326,18 @@ static void output_bg_pixel(Ppu *p, int ly)
 
     PpuPixel pixel;
 
-    if (!ppu_fifo_pop(&p->bg_fifo, &pixel))
+    if (!ppu_fifo_pop(
+            &p->bg_fifo,
+            &pixel))
+    {
         return;
+    }
 
     /*
-     * SCX and partially hidden Window pixels
-     * must be discarded before screen output.
+     * Discard hidden background/window pixels.
+     *
+     * Do not consume the object FIFO here:
+     * no visible screen pixel was emitted.
      */
     if (p->fetch_discard > 0)
     {
@@ -218,173 +345,115 @@ static void output_bg_pixel(Ppu *p, int ly)
         return;
     }
 
-    int x = p->output_x;
+    MixerBgPixel bg = {
+        .color_id = pixel.color_id,
+        .palette = pixel.palette,
+        .priority = pixel.priority};
 
-    p->bg_id[x] = pixel.color_id;
-    p->bg_prio[x] = pixel.priority;
-
-    uint32_t color;
-
-    if (cgb)
-    {
-        color = cgb_color(
-            m->bg_pal,
-            pixel.palette,
-            pixel.color_id);
-    }
-    else
-    {
-        uint8_t bgp = m->io[REG_BGP];
-
-        int shade = (bgp >> (pixel.color_id * 2)) & 3;
-
-        color = shades[shade];
-    }
-
-    p->fb[ly * LCD_W + x] = color;
-
-    p->output_x++;
+    output_mixed_pixel(p, ly, bg);
 }
-static void render_sprites(Ppu *p, int ly)
+
+static void merge_sprite_pixels(Ppu *p)
 {
     Mem *m = p->mem;
 
-    uint8_t lcdc = m->io[REG_LCDC];
+    ObjPixel pixels[SPRITE_WIDTH];
 
-    int cgb = m->cgb;
+    int sprite_x =
+        (int)p->sprite_fetcher.sprite.x - 8;
 
-    if (!(lcdc & LCDC_OBJ_ON))
+    if (!sprite_fetcher_take(
+        &p->sprite_fetcher,
+        pixels))
+    {
         return;
-
-    int master_prio = (lcdc & LCDC_BG_ON) != 0;
-
-    int h = (lcdc & LCDC_OBJ_16) ? 16 : 8;
-
-    int sel[10];
-    int n = 0;
-
-    /*
-     * Select the first ten sprites in OAM
-     * that intersect the current scanline.
-     */
-    for (int i = 0; i < 40 && n < 10; i++)
-    {
-        int y = m->oam[i * 4] - 16;
-
-        if (ly >= y && ly < y + h)
-            sel[n++] = i;
     }
 
+    int offset = sprite_x - p->output_x;
+
     /*
-     * DMG priority:
-     * lowest X wins, then lowest OAM index.
+     * DMG uses X-coordinate priority.
      *
-     * CGB:
-     * OAM order, unless OPRI requests DMG priority.
+     * CGB uses OAM priority unless OPRI
+     * selects DMG-style priority.
      */
-    if (!cgb || (m->opri & 1))
-    {
-        for (int a = 1; a < n; a++)
-        {
-            int cur = sel[a];
-            int b = a - 1;
+    int dmg_priority =
+        !m->cgb || (m->opri & 1);
 
-            while (
-                b >= 0 &&
-                m->oam[sel[b] * 4 + 1] >
-                    m->oam[cur * 4 + 1])
-            {
-                sel[b + 1] = sel[b];
-                b--;
-            }
-
-            sel[b + 1] = cur;
-        }
-    }
-
-    uint8_t claimed[LCD_W] = {0};
-
-    for (int k = 0; k < n; k++)
-    {
-        const uint8_t *oam = &m->oam[sel[k] * 4];
-
-        int y = oam[0] - 16;
-        int x = oam[1] - 8;
-
-        int tile = oam[2];
-
-        uint8_t flags = oam[3];
-
-        int row = ly - y;
-
-        if (flags & 0x40)
-            row = h - 1 - row;
-
-        if (h == 16)
-            tile &= 0xFE;
-
-        int bank = cgb ? (flags >> 3) & 1 : 0;
-
-        int addr = tile * 16 + row * 2;
-
-        uint8_t lo = m->vram[bank][addr];
-        uint8_t hi = m->vram[bank][addr + 1];
-
-        uint8_t pal =
-            (flags & 0x10)
-                ? m->io[REG_OBP1]
-                : m->io[REG_OBP0];
-
-        for (int px = 0; px < 8; px++)
-        {
-            int sx = x + px;
-
-            if (sx < 0 || sx >= LCD_W || claimed[sx])
-                continue;
-
-            int bit = (flags & 0x20) ? px : 7 - px;
-
-            int id =
-                (((hi >> bit) & 1) << 1) |
-                ((lo >> bit) & 1);
-
-            if (id == 0)
-                continue;
-
-            claimed[sx] = 1;
-
-            /*
-             * BG priority is only enforced when
-             * LCDC bit 0 is enabled.
-             */
-            if (
-                master_prio &&
-                p->bg_id[sx] != 0 &&
-                ((flags & 0x80) || p->bg_prio[sx]))
-            {
-                continue;
-            }
-
-            uint32_t color;
-
-            if (cgb)
-            {
-                color = cgb_color(
-                    m->obj_pal,
-                    flags & 7,
-                    id);
-            }
-            else
-            {
-                int shade = (pal >> (id * 2)) & 3;
-
-                color = shades[shade];
-            }
-
-            p->fb[ly * LCD_W + sx] = color;
-        }
-    }
+    obj_fifo_merge(
+        &p->obj_fifo,
+        pixels,
+        offset,
+        dmg_priority
+    );
 }
+
+static int tick_sprite_pipeline(Ppu *p, int ly)
+{
+    Mem *m = p->mem;
+
+    if (sprite_fetcher_busy(&p->sprite_fetcher))
+    {
+        sprite_fetcher_tick(
+            &p->sprite_fetcher,
+            m
+        );
+
+        if (sprite_fetcher_ready(
+            &p->sprite_fetcher))
+        {
+            merge_sprite_pixels(p);
+        }
+
+        return 1;
+    }
+
+    if (!(m->io[REG_LCDC] & LCDC_OBJ_ON))
+        return 0;
+
+    for (int i = 0; i < p->sprite_count; i++)
+    {
+        uint16_t mask = (uint16_t)(1u << i);
+
+        if (p->sprite_fetched_mask & mask)
+            continue;
+
+        SpriteEntry *sprite =
+            &p->line_sprites[i];
+
+        int sprite_x = (int)sprite->x - 8;
+
+        if (sprite_x >= LCD_W || sprite_x + SPRITE_WIDTH <= p->output_x)
+        {
+            p->sprite_fetched_mask |= mask;
+            continue;
+        }
+
+        if (sprite_x > p->output_x)
+            continue;
+
+        p->sprite_fetched_mask |= mask;
+
+        if (!sprite_fetcher_start(
+            &p->sprite_fetcher,
+            m,
+            sprite,
+            ly))
+        {
+            continue;
+        }
+
+        sprite_fetcher_tick(
+            &p->sprite_fetcher,
+            m
+        );
+
+        return 1;
+    }
+
+    return 0;
+}
+
 static void start_line(Ppu *p, int ly)
 {
     Mem *m = p->mem;
@@ -440,8 +509,12 @@ static void lcd_turn_off(Ppu *p)
     p->mem->ppu_mode = 0;
     p->mem->io[REG_LY] = 0;
 
+    /* Reset background pipeline. */
     ppu_fifo_clear(&p->bg_fifo);
     ppu_fetcher_reset(&p->fetcher);
+
+    /* Reset object pipeline. */
+    reset_sprite_pipeline(p);
 
     p->output_x = 0;
     p->fetch_discard = 0;
@@ -452,6 +525,7 @@ static void lcd_turn_off(Ppu *p)
 
     update_stat(p);
 }
+
 void ppu_init(Ppu *p, Mem *mem)
 {
     memset(p, 0, sizeof(*p));
@@ -460,12 +534,29 @@ void ppu_init(Ppu *p, Mem *mem)
 
     mem->ppu_mode = 0;
 
+    /* Initialize background pipeline. */
     ppu_fifo_init(&p->bg_fifo);
-    ppu_fetcher_init(&p->fetcher, 0, 0, 0);
 
+    ppu_fetcher_init(
+        &p->fetcher,
+        0,
+        0,
+        0);
+
+    /* Initialize object pipeline. */
+    obj_fifo_init(&p->obj_fifo);
+
+    sprite_fetcher_init(
+        &p->sprite_fetcher);
+
+    p->sprite_count = 0;
+    p->sprite_fetched_mask = 0;
+
+    /* Initialize framebuffer. */
     for (int i = 0; i < LCD_W * LCD_H; i++)
         p->fb[i] = shades[0];
 }
+
 void ppu_tick(Ppu *p, int dots)
 {
     Mem *m = p->mem;
@@ -505,6 +596,7 @@ void ppu_tick(Ppu *p, int dots)
 
                 set_mode(p, 3);
             }
+
             else if (p->mode == 3)
             {
                 output_bg_pixel(p, ly);
@@ -513,8 +605,6 @@ void ppu_tick(Ppu *p, int dots)
                 {
                     if (p->window_started)
                         p->window_line++;
-
-                    render_sprites(p, ly);
 
                     set_mode(p, 0);
                 }

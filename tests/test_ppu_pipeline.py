@@ -7,24 +7,24 @@ def test_pipeline_outputs_pixels_in_tile_order(ppu_lib, rig):
     ppu_lib.rig_set_vram(rig, 0, 0x1800, 0)
     ppu_lib.rig_set_vram(rig, 0, 0x1801, 1)
 
-    # TILE 0: every pixel has color ID 1.
     ppu_lib.rig_set_vram(rig, 0, 0, 0xFF)
     ppu_lib.rig_set_vram(rig, 0, 1, 0x00)
 
-    # TILE 1: every pixel has color ID 2.
     ppu_lib.rig_set_vram(rig, 0, 16, 0x00)
     ppu_lib.rig_set_vram(rig, 0, 17, 0xFF)
 
     ppu_lib.rig_fetcher_init(rig, 0, 0, 0)
 
     output = []
+
     for _ in range(23):
         ppu_lib.rig_fetcher_tick(rig)
         pixel = fifo_pop(ppu_lib, rig)
+
         if pixel is not None:
             output.append(pixel[0])
 
-        assert output == [1] * 8 + [2] * 8
+    assert output == [1] * 8 + [2] * 8
 
 def test_pipeline_fifo_count_never_exceeds_capacity(ppu_lib, rig):
     ppu_lib.rig_set_io(rig, LCDC, 0x10)
@@ -85,14 +85,21 @@ def test_pipeline_tile_fetcher_moves_to_next_tile(ppu_lib, rig):
     ppu_lib.rig_set_io(rig, LCDC, 0x10)
     ppu_lib.rig_set_vram(rig, 0, 0x1800, 0)
     ppu_lib.rig_set_vram(rig, 0, 0x1801, 1)
+
     ppu_lib.rig_fetcher_init(rig, 0, 0, 0)
 
     fetcher_advance(ppu_lib, rig, 8)
+
     assert ppu_lib.rig_fetcher_tile_x(rig) == 8
+    assert ppu_lib.rig_fifo_size(rig) == 8
 
-    # Drain the first tile so the next tile can be pushed.
     for _ in range(8):
-        fifo_pop(ppu_lib, rig)
+        assert fifo_pop(ppu_lib, rig) is not None
 
-        fetcher_advance(ppu_lib, rig, 8)
-        assert ppu_lib.rig_fifo_size(rig) == 8
+    assert ppu_lib.rig_fifo_size(rig) == 0
+
+    fetcher_advance(ppu_lib, rig, 8)
+
+    assert ppu_lib.rig_fifo_size(rig) == 8
+    assert ppu_lib.rig_fetcher_tile_x(rig) == 16
+    assert ppu_lib.rig_fetcher_tile_number(rig) == 1

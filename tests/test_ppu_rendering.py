@@ -50,9 +50,9 @@ def test_ppu_enters_oam_then_drawing_then_hblank(ppu_lib, rig):
 def test_dmg_tile_bitplanes_render_expected_shades(ppu_lib, rig):
     setup_lcd(ppu_lib, rig)
 
-    # Tile 0, row 0: IDs from left to right = 3,2,1,0,3,2,1,0.
+    # Color IDs: 3, 2, 1, 0, 3, 2, 1, 0.
     ppu_lib.rig_set_vram(rig, 0, 0x0000, 0b10101010)
-    ppu_lib.rig_set_vram(rig, 0, 0x0001, 0b01100110)
+    ppu_lib.rig_set_vram(rig, 0, 0x0001, 0b11001100)
 
     render_first_scanline(ppu_lib, rig)
 
@@ -60,12 +60,13 @@ def test_dmg_tile_bitplanes_render_expected_shades(ppu_lib, rig):
         BLACK, DARK_GRAY, LIGHT_GRAY, WHITE,
         BLACK, DARK_GRAY, LIGHT_GRAY, WHITE,
     ]
+
     actual = [
         ppu_lib.rig_framebuffer_pixel(rig, x, 0)
         for x in range(8)
     ]
-    assert actual == expected
 
+    assert actual == expected
 
 def test_bg_map_selects_the_tile_for_each_eight_pixel_region(ppu_lib, rig):
     setup_lcd(ppu_lib, rig, lcdc=0x99)  # BG map 0x9C00, unsigned tile data.

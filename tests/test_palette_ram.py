@@ -1,4 +1,3 @@
-
 import subprocess
 import tempfile
 from pathlib import Path
@@ -17,8 +16,17 @@ HARNESS = r"""
 
 static Mem mem;
 
+static void setup(void)
+{
+    memset(&mem, 0, sizeof(mem));
+    mem.cgb = 1;
+    mem.ppu_mode = 0;
+}
+
 static void test_bg_palette(void)
 {
+    setup();
+
     mem.bcps = 0x00;
     mem_write(&mem, 0xFF69, 0x34);
 
@@ -30,6 +38,8 @@ static void test_bg_palette(void)
 
 static void test_obj_palette(void)
 {
+    setup();
+
     mem.ocps = 0x00;
     mem_write(&mem, 0xFF6B, 0x56);
 
@@ -41,28 +51,36 @@ static void test_obj_palette(void)
 
 static void test_bg_auto_increment(void)
 {
+    setup();
+
     mem.bcps = 0x80;
     mem_write(&mem, 0xFF69, 0x12);
 
     assert(mem.bg_pal[0] == 0x12);
     assert((mem.bcps & 0x3F) == 1);
+    assert(mem.bcps & 0x80);
 
     printf("[PASS] BG palette auto-increment\n");
 }
 
 static void test_obj_auto_increment(void)
 {
+    setup();
+
     mem.ocps = 0x80;
     mem_write(&mem, 0xFF6B, 0x23);
 
     assert(mem.obj_pal[0] == 0x23);
     assert((mem.ocps & 0x3F) == 1);
+    assert(mem.ocps & 0x80);
 
     printf("[PASS] OBJ palette auto-increment\n");
 }
 
 static void test_bg_wraparound(void)
 {
+    setup();
+
     mem.bcps = 0xBF;
     mem_write(&mem, 0xFF69, 0xAA);
 
@@ -75,6 +93,8 @@ static void test_bg_wraparound(void)
 
 static void test_obj_wraparound(void)
 {
+    setup();
+
     mem.ocps = 0xBF;
     mem_write(&mem, 0xFF6B, 0xBB);
 
@@ -87,6 +107,8 @@ static void test_obj_wraparound(void)
 
 static void test_mode3_bg_block(void)
 {
+    setup();
+
     mem.bcps = 0x00;
     mem.bg_pal[0] = 0x45;
     mem.ppu_mode = 3;
@@ -102,6 +124,8 @@ static void test_mode3_bg_block(void)
 
 static void test_mode3_obj_block(void)
 {
+    setup();
+
     mem.ocps = 0x00;
     mem.obj_pal[0] = 0x67;
     mem.ppu_mode = 3;
@@ -117,6 +141,8 @@ static void test_mode3_obj_block(void)
 
 static void test_auto_increment_blocked(void)
 {
+    setup();
+
     mem.bcps = 0x80;
     mem.ocps = 0x80;
     mem.ppu_mode = 3;
@@ -132,17 +158,30 @@ static void test_auto_increment_blocked(void)
 
 static void test_other_modes(void)
 {
+    setup();
+
     const int modes[] = {0, 1, 2};
 
-    for (unsigned int i = 0; i < sizeof(modes) / sizeof(modes[0]); i++)
+    for (unsigned int i = 0;
+         i < sizeof(modes) / sizeof(modes[0]);
+         i++)
     {
         mem.ppu_mode = (uint8_t)modes[i];
 
-        mem.bcps = 0;
-        mem_write(&mem, 0xFF69, 0x30 + modes[i]);
+        uint8_t bg_value = (uint8_t)(0x30 + modes[i]);
+        uint8_t obj_value = (uint8_t)(0x40 + modes[i]);
 
-        assert(mem.bg_pal[0] == 0x30 + modes[i]);
-        assert(mem_read(&mem, 0xFF69) == 0x30 + modes[i]);
+        mem.bcps = 0;
+        mem.ocps = 0;
+
+        mem_write(&mem, 0xFF69, bg_value);
+        mem_write(&mem, 0xFF6B, obj_value);
+
+        assert(mem.bg_pal[0] == bg_value);
+        assert(mem.obj_pal[0] == obj_value);
+
+        assert(mem_read(&mem, 0xFF69) == bg_value);
+        assert(mem_read(&mem, 0xFF6B) == obj_value);
     }
 
     printf("[PASS] Palette access during Modes 0, 1 and 2\n");
@@ -150,6 +189,8 @@ static void test_other_modes(void)
 
 static void test_palette_registers(void)
 {
+    setup();
+
     mem_write(&mem, 0xFF68, 0xBF);
     assert(mem_read(&mem, 0xFF68) == 0xFF);
 
@@ -161,9 +202,7 @@ static void test_palette_registers(void)
 
 int main(void)
 {
-    memset(&mem, 0, sizeof(mem));
-    mem.cgb = 1;
-    mem.ppu_mode = 0;
+    setvbuf(stdout, NULL, _IONBF, 0);
 
     test_bg_palette();
     test_obj_palette();
@@ -185,12 +224,23 @@ int main(void)
 
 
 def main():
-    with tempfile.TemporaryDirectory() as tmp:
+    sources = sorted(
+        path
+        for path in SRC.rglob("*.c")
+        if path.name != "main.c"
+    )
+
+    if not sources:
+        print("Error: no emulator source files found.", file=sys.stderr)
+        return 1
+
+    with tempfile.TemporaryDirectory(prefix="gbemu_palette_") as tmp:
         tmp = Path(tmp)
+
         source = tmp / "test_palette_ram.c"
         executable = tmp / "test_palette_ram"
 
-        source.write_text(HARNESS)
+        source.write_text(HARNESS, encoding="utf-8")
 
         compile_cmd = [
             "gcc",
@@ -200,15 +250,12 @@ def main():
             "-g",
             "-O0",
             "-I", str(SRC),
+            "-I", str(SRC / "ppu"),
+            "-I", str(SRC / "dma"),
+            "-I", str(SRC / "cartridge"),
+            "-Wl,--no-undefined",
             str(source),
-            str(SRC / "mem.c"),
-            str(SRC / "cart.c"),
-            str(SRC / "timer.c"),
-            str(SRC / "joypad.c"),
-            str(SRC / "cartridge" / "cartridge.c"),
-            str(SRC / "cartridge" / "mbc1.c"),
-            str(SRC / "cartridge" / "mbc3.c"),
-            str(SRC / "cartridge" / "mbc5.c"),
+            *(str(path) for path in sources),
             "-o", str(executable),
         ]
 
@@ -222,29 +269,39 @@ def main():
         )
 
         if result.returncode != 0:
-            print("Compilation failed:")
-            print(result.stderr)
-            sys.exit(1)
+            print("Compilation failed:", file=sys.stderr)
+            print(result.stderr, file=sys.stderr)
+            return 1
+
+        if result.stderr:
+            print(result.stderr, file=sys.stderr)
 
         print("Compilation successful.\n")
         print("Running tests...\n")
 
-        result = subprocess.run(
-            [str(executable)],
-            cwd=ROOT,
-            capture_output=True,
-            text=True,
-        )
+        try:
+            result = subprocess.run(
+                [str(executable)],
+                cwd=ROOT,
+                capture_output=True,
+                text=True,
+                timeout=20,
+            )
+        except subprocess.TimeoutExpired:
+            print("Test execution timed out.", file=sys.stderr)
+            return 1
 
         print(result.stdout, end="")
 
         if result.returncode != 0:
-            print("\nTest execution failed:")
-            print(result.stderr)
-            sys.exit(result.returncode)
+            print("\nTest execution failed:", file=sys.stderr)
+            print(result.stderr, file=sys.stderr)
+            return 1
 
         print("\nSUCCESS: palette RAM tests completed.")
 
+        return 0
+
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

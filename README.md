@@ -1,10 +1,12 @@
 <div align="center">
 
-# Chase Boy Emulator | Game Boy Color Emulator (GBC)
+# Chase Boy Emulator | Game Boy & Game Boy Color Emulator
 
 <img src="./docs/images/chaseboyemulator_v2.0.png" width="250" alt="Chase Boy Emulator logo">
 
-**A Game Boy emulator written from scratch in C**, DMG first, with Game Boy Color support in progress.
+**A hardware-oriented Game Boy (DMG) and Game Boy Color (CGB) emulator written from scratch in C11.** 
+
+Focused on low-level programming, hardware emulation, modular architecture, and automated testing.
 
 Written by **ChaseWright12**.
 
@@ -12,9 +14,15 @@ Written by **ChaseWright12**.
 ![Platform](https://img.shields.io/badge/Linux%20%7C%20WSL-FCC624?style=for-the-badge&logo=linux&logoColor=black)
 ![Build](https://img.shields.io/badge/build-make-4EAA25?style=for-the-badge&logo=gnu&logoColor=white)
 ![DualShock 4](https://img.shields.io/badge/DualShock%204-supported-2ea44f?style=for-the-badge)
-![Microsoft](https://img.shields.io/badge/Microsoft_Controller%20-supported-2ea44f?style=for-the-badge)
+![Controllers](https://img.shields.io/badge/SDL2-game%20controllers-2ea44f?style=for-the-badge)
+![Tests](https://img.shields.io/badge/tests-130%20passing-2ea44f?style=for-the-badge)
+![Testing](https://img.shields.io/badge/Python-pytest-3776AB?style=for-the-badge&logo=python&logoColor=white)
+![Graphics](https://img.shields.io/badge/Graphics-SDL2-3178C6?style=for-the-badge)
+![DMG](https://img.shields.io/badge/DMG-supported-2ea44f?style=for-the-badge)
+![CGB](https://img.shields.io/badge/CGB-in%20development-orange?style=for-the-badge)
 ![Status](https://img.shields.io/badge/status-work%20in%20progress-orange?style=for-the-badge)
 ![Learning](https://img.shields.io/badge/project-learning-blueviolet?style=for-the-badge)
+<br>
 ![Last commit](https://img.shields.io/github/last-commit/chasewright12/gbemu?style=flat-square)
 ![Code size](https://img.shields.io/github/languages/code-size/chasewright12/gbemu?style=flat-square)
 ![License](https://img.shields.io/badge/license-MIT-blue?style=flat-square)
@@ -24,76 +32,114 @@ Written by **ChaseWright12**.
 
 ---
 
-> ⚠️ **Work in progress.** This is a learning project under active development. The CPU, timer, and DMG video already pass their current test ROMs. Joypad input is supported through the keyboard and SDL2 game controllers, including the **PS4 DualShock 4 and Microsoft Driver Conrollers over USB**. Cartridge support now includes **MBC1, MBC3, and MBC5** with ROM/RAM bank switching. Game Boy Color video, audio, save persistence, and further hardware accuracy are still in progress. Compatibility with commercial games is not guaranteed yet. Things will change often (and break). Feedback and suggestions are very welcome.
+> ⚠️ **Work in progress.** Chase Boy Emulator is an open-source hardware emulation project under active development. It implements the CPU, memory bus, timer, cartridge bank controllers, DMG/CGB graphics, progressive VRAM DMA, and a modular pixel rendering pipeline.
+>
+> The graphics architecture integrates a Background Fetcher, Background FIFO, Sprite Fetcher, Object FIFO, and a unified DMG/CGB Pixel Priority Mixer. The latest recorded validation includes **130 passing automated tests across 11 suites**.
+>
+> Complete hardware timing accuracy, CGB compatibility, audio, and save persistence remain unfinished. Commercial game compatibility is not guaranteed.
+
+## Contents
+
+[About](#-about) · [Screenshots](#-screenshots) · [Current Status](#-current-status) · [Hardware](#-hardware-specifications) · [Build](#-building-and-running) · [Testing](#-testing) · [Architecture](#-system-architecture) · [PPU Pipeline](#-ppu-rendering-pipeline) · [Compatibility](#-rom-compatibility) · [Limitations](#-known-limitations) · [Roadmap](#-development-roadmap)
 
 ## 📖 About
 
 **Chase Boy Emulator** is a hands-on study project to understand how the Game Boy and the Game Boy Color work under the hood by rebuilding each piece of their hardware in software. I'm building it to learn C, low-level programming, and computer architecture. The goal is to run real games with video, controls, and, last of all, sound.
 
-Because the main goal is learning, the code favors **clarity over performance**: simple structures, no global variables, and each component's state kept in a `struct` passed by pointer.
+Because the main goal is learning, the code favors **clarity over performance**: simple structures, explicit component state, and modular interfaces.
 
-## 🖼️ Screenshot
+## 🖼️ Screenshots
 
-The emulator rendering [dmg-acid2](https://github.com/mattcurrie/dmg-acid2), a test ROM that exercises the background, window, and sprites. The output matches the official reference image **pixel for pixel**.
+### DMG Graphics Validation — dmg-acid2
+
+The dmg-acid2 graphics test ROM exercises background, window, sprite rendering, and pixel priority. The image below documents the earlier validation; the current build should be compared against the official reference again.
+
+<div align="center">
+  <img src="./docs/images/reference-dmg.png" width="320" alt="DMG Acid2 rendering">
+</div>
+
+### CPU Validation — Blargg Test ROMs
+
+The emulator successfully executing Blargg's CPU instruction tests.
+
+<div align="center">
+  <img src="./docs/images/teste.png" width="320" alt="Blargg CPU test result">
+</div>
+
+### Commercial Game Rendering
 
 <div align="center">
 
-<img src="./docs/images/reference-dmg.png" width="320" alt="dmg-acid2 rendered by the emulator">
+| Pokémon Gold Version | Donald Duck - Goin' Quackers |
+|:---:|:---:|
+| <img src="./docs/images/pokemon_screenshot_chaseboyemulator.png" width="320"> | <img src="./docs/images/quackers.png" width="320"> |
 
 </div>
 
-The emulator successfully passes the DMG-ACID2 test. The "01-special Passed" message confirms that the tested rendering behavior meets the ROM's expected result.
-
-<div align="center">
-
-<img src="./docs/images/teste.png" width="320" alt="teste image do dmg-acid2">
-
-</div>
-
-The emulator rendering a gameplay for "Pokemon Gold Version (2000)" as DMG (Game Boy Color).
+These screenshots document earlier rendering results. Full game compatibility is not guaranteed, and the latest build has not been revalidated against every ROM shown.
 
 
-<div align="center">
+## ✨ Current Status
 
-<img src="./docs/images/pokemon_screenshot_chaseboyemulator.png" width="320" alt="Imagem de gameplay do Pokemon Gold Version (2000)">
+**Status legend:**
 
-The emulator running **Donald Duck - Goin' Quackers (Game Boy Color)**, demonstrating the current progress of CGB graphics rendering, color palettes, tile attributes, and VRAM DMA support.
-
-<div align="center">
-  <img src="./docs/images/quackers.png" width="320" alt="Quackers (GBC)">
-</div>
-
-</div>
-
-
-## ✨ Current status
-
-
-**Status legend:**  
-✅ Implemented | 🧪 Implemented and independently tested | 🚧 In progress | ⬜ Planned
+✅ Implemented | 🧪 Implemented and tested | 🚧 In progress | ⬜ Planned
 
 | Component | Status | Notes |
 |---|:---:|---|
-| ROM loading and header parsing | ✅ | Title, Game Boy / Color mode, cartridge type, and ROM size |
-| Memory bus | ✅ | ROM, VRAM, cartridge RAM, WRAM, Echo RAM, OAM, I/O, HRAM, `IE`, and OAM DMA |
-| CPU (Sharp LR35902) | ✅ | Full instruction set, `0xCB` prefix, interrupts, `HALT`, and delayed `EI` |
-| Timer | ✅ | `DIV`, `TIMA`, `TMA`, and `TAC`, including falling-edge behavior |
-| Blargg `cpu_instrs` | ✅ | The 11 individual ROMs pass, in both DMG and Color mode |
-| PPU (video, DMG) | ✅ | Background, window, sprites, STAT/VBlank interrupts. Passes `dmg-acid2` |
-| Screenshots and SDL2 window | ✅ | PNG output works anywhere; the window is optional (`make SDL=1`) |
-| Joypad input | ✅ | Keyboard and SDL2 game controllers; PS4 DualShock 4 tested over USB |
-| Cartridge controllers | ✅ | MBC1, MBC3, and MBC5 ROM/RAM bank switching |
-| Game Boy Color | ✅ | Banked VRAM/WRAM and speed switch implemented; color palettes, tile attributes, and other CGB features implemented |
-| Background FIFO | ✅ | Circular pixel buffer with CGB metadata support |
-| Background Fetcher | ✅ | Dot-based tile fetching and 2BPP pixel decoding |
-| Progressive GDMA/HDMA | ✅ | Progressive byte transfers, CPU suspension, VRAM banking, and HBlank synchronization |
-| Sprite Fetcher | 🧪 | Standalone implementation validated by 13 automated tests |
-| Object FIFO | 🧪 | Standalone implementation validated by 9 automated tests |
-| Sprite Pipeline Integration | ✅ | Integration of Sprite Fetcher and Object FIFO into PPU Mode 3 |
-| Pixel Priority Mixer | ✅ | Unified Background, Window, and Object pixel composition |
-| Cycle-accurate PPU timing | 🚧 | Progressive improvements to pixel fetching and hardware synchronization |
-| APU (audio) | 🚧 | The 4 sound channels |
-| Saves (battery-backed RAM) | ⬜ | Persistent cartridge RAM and save files not implemented yet |
+| ROM loading | ✅ | ROM header parsing and cartridge identification |
+| Memory bus | ✅ | Memory mapping and hardware register access |
+| Sharp LR35902 CPU | 🧪 | Instruction set, CB prefix, interrupts, HALT and delayed EI |
+| Timer | 🧪 | DIV, TIMA, TMA, TAC and falling-edge behavior |
+| Blargg CPU tests | 🧪 | 11 individual CPU instruction test ROMs previously passed |
+| DMG graphics | 🧪 | Background, Window and Object rendering |
+| CGB graphics | 🚧 | Color palettes, tile attributes, VRAM banking and object priority |
+| Cartridge controllers | ✅ | MBC1, MBC3 and MBC5 bank switching |
+| Background FIFO | 🧪 | 16-pixel circular buffer |
+| Background Fetcher | 🧪 | Dot-based tile fetching and 2BPP decoding |
+| Object FIFO | 🧪 | 8-pixel circular buffer and sprite priority |
+| Sprite Fetcher | 🧪 | Sprite decoding, attributes and six-dot base fetch timing |
+| Pixel Priority Mixer | 🧪 | Unified DMG/CGB pixel composition |
+| Sprite Pipeline Integration | 🧪 | Integrated sprite rendering during PPU Mode 3 |
+| CGB Palette RAM | 🧪 | Background and Object palette memory |
+| CGB Tile Attributes | 🧪 | Palette, VRAM bank, X/Y flipping and BG priority |
+| CGB Double Speed | ✅ | KEY1 speed switching |
+| Progressive GDMA/HDMA | 🧪 | Progressive byte transfers and CPU suspension |
+| Progressive OAM Scan | ⬜ | Dot-based sprite selection during Mode 2 |
+| Variable Sprite Fetch Penalties | ⬜ | Hardware-oriented Mode 3 timing |
+| Progressive OAM DMA | ⬜ | Incremental OAM transfers |
+| Cycle-accurate PPU | 🚧 | Hardware timing improvements |
+| SDL2 Graphics | ✅ | Interactive window and PNG screenshots |
+| Joypad Input | 🧪 | Keyboard and SDL2 controller input |
+| APU | ⬜ | Pulse, wave and noise channels |
+| Save Persistence | ⬜ | Battery-backed cartridge RAM |
+| MBC3 RTC | 🚧 | Complete RTC behavior pending |
+
+## 🔬 Hardware Specifications
+
+The following table describes the original hardware, not a claim of complete emulator support.
+
+| Specification | Game Boy (DMG) | Game Boy Color (CGB) |
+|---|---|---|
+| CPU | LR35902 | LR35902-compatible core |
+| CPU clock | 4.194304 MHz | 4.194304 / 8.388608 MHz |
+| Address space | 64 KiB | 64 KiB |
+| Display | 160 × 144 | 160 × 144 |
+| Refresh rate | ~59.73 Hz | ~59.73 Hz |
+| VRAM | 8 KiB | 16 KiB |
+| WRAM | 8 KiB | 32 KiB |
+| OAM | 160 bytes | 160 bytes |
+| Hardware sprites | 40 | 40 |
+| Sprites per scanline | 10 | 10 |
+| Sprite dimensions | 8×8 / 8×16 | 8×8 / 8×16 |
+| Tile format | 8×8, 2BPP | 8×8, 2BPP |
+| Color format | Four shades | RGB555 |
+| Background palettes | 1 | 8 |
+| Object palettes | 2 | 8 |
+| Dots per scanline | 456 | 456 |
+| Scanlines per frame | 154 | 154 |
+| Dots per frame | 70,224 | 70,224 |
+| Audio channels | 4 | 4 |
 
 ## 🛠️ Requirements
 
@@ -106,8 +152,22 @@ On Ubuntu/WSL:
 ```bash
 sudo apt update
 sudo apt install build-essential git
-sudo apt install libsdl2-dev
+sudo apt install libsdl2-dev python3 python3-venv python3-pip curl
 ```
+
+### Development and testing environment
+
+The native test scripts use GCC. Python tests use pytest and ctypes (part of the Python standard library).
+
+```bash
+python3 -m venv .venv
+source .venv/bin/activate
+python3 -m pip install pytest
+```
+
+| Language | Build system | Graphics | Testing | Development environment |
+|---|---|---|---|---|
+| C11 | GNU Make | SDL2 | Python, pytest, ctypes, native C | Ubuntu on WSL2 |
 
 ## 🚀 Building and running
 
@@ -118,6 +178,7 @@ cd gbemu
 
 # 2. Build
 make           # No window (headless)
+make clean
 make SDL=1     # SDL2 window and game controller support
 
 # 3. Run with a ROM
@@ -157,9 +218,9 @@ Interactive controls require an SDL-enabled build (`make SDL=1`). The keyboard c
 
 ## 🧪 Testing
 
-ROMs are **not** included in this repository. The tests below use public test ROMs.
+The ROM-based checks below use public test ROMs. Keep commercial ROMs outside version control.
 
-### CPU and timer: Blargg's `cpu_instrs`
+### CPU: Blargg's `cpu_instrs`
 
 ```bash
 mkdir -p roms
@@ -167,7 +228,7 @@ git clone https://github.com/retrio/gb-test-roms.git roms/gb-test-roms
 
 for rom in roms/gb-test-roms/cpu_instrs/individual/*.gb; do
   echo "== $(basename "$rom")"
-  ./gbemu "$rom" 2>&1 >/dev/null | grep -E "Passed|Failed"
+  ./gbemu "$rom" --headless 2>&1 | grep -E "Passed|Failed"
 done
 ```
 
@@ -185,74 +246,79 @@ Open `acid.png` and compare it with the [reference image](https://github.com/mat
 
 ### Automated Testing Infrastructure
 
-### Sprite Pipeline Tests
+The project combines Python, pytest, ctypes, and native C assertions. Test harnesses compile C components into temporary shared libraries or standalone executables. The updated PPU bridge and native test runners discover C sources recursively, excluding the emulator entry point where appropriate.
 
-The sprite rendering infrastructure introduces two independent hardware-oriented modules: the Sprite Fetcher and the Object FIFO.
-
-Both components are validated through automated native C tests executed using Python.
-
-```bash
-python3 tests/test_obj_fifo.py
-python3 tests/test_sprite_fetcher.py
-```
+#### Latest recorded test results
 
 | Test suite | Tests | Status |
-|---|:---:|:---:|
-| Object FIFO | 9 | 9/9 passing |
-| Sprite Fetcher | 13 | 13/13 passing |
-| **Total** | **22** | **100% passing** |
+|---|---:|:---:|
+| Background FIFO | 13 | Passing |
+| Background Fetcher | 11 | Passing |
+| PPU Pipeline | 6 | Passing |
+| PPU Rendering | 10 | Passing |
+| Object FIFO | 9 | Passing |
+| Sprite Fetcher | 13 | Passing |
+| Pixel Priority Mixer | 23 | Passing |
+| Sprite Pipeline Integration | 23 | Passing |
+| Progressive HDMA | 6 | Passing |
+| Palette RAM | 11 | Passing |
+| Joypad Input | 5 | Passing |
+| **Total** | **130** | **130/130** |
 
-**Validation coverage:**
+The Pixel Priority Mixer includes an exhaustive matrix of 512 priority combinations, counted as one test. Results were recorded across multiple local runs on November 29–30, 2026; this is not a live CI badge or a measure of complete hardware accuracy.
 
-- [x] FIFO initialization and circular buffer operations
-- [x] Sprite transparency
-- [x] DMG coordinate-based priority
-- [x] CGB OAM-based priority
-- [x] Pixel alignment and clipping
-- [x] OAM scanline selection
-- [x] Ten-sprite scanline limit
-- [x] 2BPP sprite decoding
-- [x] Horizontal and vertical flipping
-- [x] VRAM bank selection
-- [x] DMG and CGB palette selection
-- [x] 8x8 and 8x16 sprite addressing
-- [x] Six-dot base fetch timing
-- [ ] Full PPU pipeline integration
-- [ ] Hardware-accurate sprite fetch penalties
+| Pending suite | Status |
+|---|---|
+| Legacy HDMA | Update for progressive transfer model |
+| HDMA and PPU integration | Update for progressive transfer model |
+| DualShock | Hardware revalidation pending |
 
-**Current status:** All 22 standalone sprite component tests are passing. Integration into the PPU rendering pipeline remains under development.
+### Running Automated Tests
 
-A Python-based testing environment has been introduced using pytest and ctypes, allowing automated testing of the emulator's C components.
+Activate the virtual environment from the repository root:
 
-Current test coverage inclues:
-- **PPU FIFO**: Initialization, capacity, overflow, underflow, ordering, wraparound, metadata preservation, and mixed operations.
-- **PPU Fetcher**: Initialization, state transitions, tile fetching, bitplane decoding, CGB attributtes, tile flipping, signed addressing, Window map selection, and FIFO stalling.
+```bash
+source .venv/bin/activate
+python3 -m pytest -v --tb=short \
+    tests/test_ppu_fifo.py \
+    tests/test_ppu_fetcher.py \
+    tests/test_ppu_pipeline.py \
+    tests/test_ppu_rendering.py
+```
 
-- **PPU Pipeline**: Dedicated test suite.
-- **PPU Rendering**: Dedicated test suite.
-- **Palette RAM**: Register behavior and palette memory tests.
+Run the standalone native test harnesses separately:
 
-The test infrastructure compiles the relevant C sources into a temporary shared library, allowing Python tests to interact directly with the emulator's native implementation.
-- **GDMA/HDMA**: Register behavior, 16-byte block transfers, VRAM bank selection, transfer completion, and cancellation.
-- **HDMA and PPU integration**: Automatic transfers during visible HBlank periods and transfer restrictions during VBlank.
-- **CPU Stall**: CPU execution suspension, program counter preservation, cycle accounting, and execution resumption.
-- **Double-speed DMA timing**: CPU Stall duration validation in both normal and double-speed modes.
-- **Object FIFO**: Initialization, circular buffer management, overflow and underflow protection, transparency, DMG/CGB priority resolution, pixel alignment, and clipping.
-- **Sprite Fetcher**: OAM scanline selection, ten-sprite limit, 2BPP decoding, horizontal and vertical flapping, VRAM bank selection, DMG/CGB palettes, 8x16 sprite addressing, and six-dot fetch timing.
-- **Progressive VRAM DMA**: Byte-by-byte transfers, consecutive GDMA blocks, progressive HBlank DMA, VRAM bank selection, transfer cancellation, and 32-dot block timing.
+```bash
+python3 tests/test_obj_fifo.py && \
+python3 tests/test_sprite_fetcher.py && \
+python3 tests/test_pixel_mixer.py && \
+python3 tests/test_sprite_pipeline.py && \
+python3 tests/test_hdma_progressive.py && \
+python3 tests/test_palette_ram.py && \
+python3 tests/test_input.py --source src/input.c
+```
 
-The testing infrasctructure combines Python, pytest, ctypes, and native C test executables compiled with GCC. This approach allows individual hardware components to be validated independently before integration into the main emulator pipeline.
+The pytest-based files must be run through pytest; executing them directly does not run their test functions.
 
+### Sprite Pipeline Validation
+
+The integrated sprite pipeline is validated by 68 tests (included in the total of 130): 9 Object FIFO tests, 13 Sprite Fetcher tests, 23 Pixel Mixer tests, and 23 integration tests.
+
+- [x] Circular FIFO operations, transparency, alignment and clipping
+- [x] Scanline selection and ten-sprite limit
+- [x] 2BPP decoding, X/Y flipping, 8×8 and 8×16 addressing
+- [x] VRAM banking and DMG/CGB palettes
+- [x] DMG coordinate priority and CGB OAM priority
+- [x] OPRI, CGB background tile priority and LCDC master priority
+- [x] SCX and Window alignment
+- [x] Integrated Mode 3 rendering and six-dot base fetch timing
+- [x] Scanline and LCD reset behavior
+- [ ] Progressive OAM scanning
+- [ ] Hardware-accurate variable sprite fetch penalties
 
 ### CGB VRAM DMA Tests
 
-The DMA controller implements progressive VRAM transfers instead of instantaneous block copying.
-
-The current implementation transfers one byte every two PPU dots, completing each 16-byte block in 32 dots.
-
-```bash
-python3 tests/test_hdma_progressive.py
-```
+The progressive DMA model transfers one byte every two PPU dots, completing a 16-byte block in 32 dots.
 
 | Test | Status |
 |---|:---:|
@@ -263,19 +329,7 @@ python3 tests/test_hdma_progressive.py
 | Progressive HDMA cancellation | Passing |
 | 32-dot block timing | Passing |
 
-**Progressive DMA test status:** 6/6 passing.
-
-**Legacy integration tests:** The original HDMA and PPU integration tests are being updated to reflect the progressive transfer model.
-
-
-### Development Environment
-| Language | Build system | Graphics | Testing | Development environment
-|---|---|---|---|---|
-| C11. | GNU Make. | SDL2. | Python3, pytest, and ctypes. | Ubuntu on WSL2.
-
-**Development philosophy**: Building the emulator from scratch, prioritizing hardware accuracy, modular architecture, memory safety, and incremental testing while expanding DMG and CGB compatibility.
-
----
+The six tests above are included in the total. Legacy integration tests still require updates.
 
 ### Cartridge controllers: MBC1, MBC3, and MBC5
 
@@ -295,73 +349,59 @@ For example, run a ROM with:
 
 Check the printed cartridge type and test ROM behavior. MBC3 RTC ticking/latching details, battery-backed save persistence, and some controller-specific hardware behavior may still need further implementation and testing.
 
-## Game Boy Color (GBC) Improvements
-- **Banked VRAM**: Support for two 8 KB VRAM banks, select through the VBK register (0xFF4F).
-- **BANKED WRAM**: Support for eight 4 KB WRAM banks, controlled through SVBK (0xFF70).
-- **CGB Palette RAM**: Implementation and correction of Background and Object Palette RAM.
-- **Color palette rendering**: RGB555-to-RGBA color conversion and improved CGB palette handlibg.
-- **CGB Background and Object Palettes**: Eight background palettes and eight object palettes, each containing four RGB555 color entries.
-- **KEY1 speed switching**: CGB double-speed mode support.
-- **OPRI register**: CGB object priority control.
-- **CGB VRAM DMA Controller**: Dedicated DMA module with support for General Purpose DMA (GDMA) and HBlank DMA (HDMA).
-- **HDMA Registers**: Implementation of the FF51-FF55 memory-mapped registers.
-- **GDMA Transfers**: Continuous multi-block transfers into the selected VRAM bank.
-- **HBlank DMA Transfers**: Automatic 16-byte block transfers during visible HBlank periods.
-- **HDMA Cancellation**: Support for terminating active HBlank DMA transfers between blocks.
-- **CPU Stall**: CPU instruction execution is suspended during DMA transfers while the PPU and timer continue advancing.
-- **DMA Cycle Accounting**: Basic timing model using 32 PPU dots per block, equivalent to 32 CPU T-cycles in normal-speed mode and 64 in double-speed mode.
-- **DMA and PPU Synchronization**: Integration with PPU mode transitions and the main emulator execution loop.
-- **Automated DMA Validation**: Seven passing unit and integration tests covering DMA behavior and CPU suspension.
-- **Progressive VRAM DMA**: Byte-by-byte data transfers synchronized with PPU dot timing.
-- **Progressive GDMA**: Consecutive block transfers while CPU instruction execution remains suspended.
-- **Progressive HBlank DMA**: Incremental 16-byte transfers during visible HBlank periods.
-- **Sprite Fetcher**: Independent state machine for sprite tile fetching and 2BPP pixel decoding.
-- **Object FIFO**: Eight-pixel circular buffer supporting transparency, clipping, pixel alignment, and overlapping sprite resolution.
-- **DMG/CGB Object Priority**: Coordinate-based and OAM-index-based sprite priority resolution.
-- **Sprite Attributes**: Support for horizontal and vertical flapping palette selection, VRAM banking, and 8x16 sprite addressing.
+## 🌈 Game Boy Color (CGB) Improvements
 
-## 🗂️ Project structure
+| Feature | Implementation |
+|---|---|
+| Banked VRAM | Two 8 KiB banks selected through VBK (`0xFF4F`) |
+| Banked WRAM | Eight 4 KiB banks, with SVBK (`0xFF70`) controlling the switchable region |
+| Palette RAM | Eight BG and eight OBJ palettes, four RGB555 colors each |
+| Color conversion | RGB555 to ARGB8888 framebuffer output |
+| Tile attributes | Palette, bank, X/Y flipping and background priority |
+| KEY1 | Double-speed switching |
+| OPRI | Coordinate-based or OAM-index-based object priority |
+| Pixel Priority Mixer | Unified DMG/CGB pixel visibility and priority resolution |
+| Sprite pipeline | Sprite Fetcher and Object FIFO integrated into Mode 3 |
+| Dynamic Mode 3 | Rendering duration varies with pipeline stalls |
+| VRAM DMA | Progressive GDMA and HBlank DMA, registers `0xFF51`–`0xFF55` |
+| DMA timing | One byte per two dots; 32 dots per block |
+| DMA synchronization | CPU suspension during active blocks and visible HBlank triggering |
+| DMA cancellation | HBlank DMA cancellation between blocks |
+
+Full CGB compatibility and exact hardware timing remain development goals.
+
+## 🗂️ Project Structure
 
 ```text
-.
+gbemu/
 ├── Makefile
 ├── README.md
-├── comandos_importantes.txt
-├── docs
-│   └── images
-├── gbemu
-├── roms
-│   ├── dmg-acid2.gb
-│   ├── gb-test-roms
-│   ├── joytest.gb
-│   ├── joytest.gb:Zone.Identifier
-│   ├── metroid2.gb
-│   ├── pokemon_gold_version.gbc
-│   ├── quackers.gbc
-│   ├── quackers.gbc:Zone.Identifier
-│   ├── rayman.gbc
-│   └── tetris.gb
-├── src
-│   ├── cart.c
-│   ├── cart.h
-│   ├── cartridge
-│   ├── cpu.c
-│   ├── cpu.h
-│   ├── dma
-│   ├── input.c
-│   ├── input.h
-│   ├── joypad.c
-│   ├── joypad.h
+├── docs/
+│   └── images/
+├── src/
+│   ├── cartridge/
+│   │   ├── cartridge.c / cartridge.h
+│   │   ├── mbc1.c / mbc1.h
+│   │   ├── mbc3.c / mbc3.h
+│   │   └── mbc5.c / mbc5.h
+│   ├── dma/
+│   │   └── hdma.c / hdma.h
+│   ├── ppu/
+│   │   ├── fifo.c / fifo.h
+│   │   ├── fetcher.c / fetcher.h
+│   │   ├── obj_fifo.c / obj_fifo.h
+│   │   ├── sprite_fetcher.c / sprite_fetcher.h
+│   │   ├── pixel_mixer.c / pixel_mixer.h
+│   │   └── ppu.c / ppu.h
+│   ├── cart.c / cart.h
+│   ├── cpu.c / cpu.h
+│   ├── input.c / input.h
+│   ├── joypad.c / joypad.h
 │   ├── main.c
-│   ├── mem.c
-│   ├── mem.h
-│   ├── png.c
-│   ├── png.h
-│   ├── ppu
-│   ├── timer.c
-│   └── timer.h
-└── tests
-    ├── __pycache__
+│   ├── mem.c / mem.h
+│   ├── png.c / png.h
+│   └── timer.c / timer.h
+└── tests/
     ├── conftest.py
     ├── make_joytest.py
     ├── ppu_test_utils.py
@@ -372,12 +412,72 @@ Check the printed cartridge type and test ROM behavior. MBC3 RTC ticking/latchin
     ├── test_input.py
     ├── test_obj_fifo.py
     ├── test_palette_ram.py
+    ├── test_pixel_mixer.py
     ├── test_ppu_fetcher.py
     ├── test_ppu_fifo.py
     ├── test_ppu_pipeline.py
     ├── test_ppu_rendering.py
-    └── test_sprite_fetcher.py
+    ├── test_sprite_fetcher.py
+    └── test_sprite_pipeline.py
 ```
+
+Generated executables, local ROMs, virtual environments, and caches are omitted from this overview.
+
+## 🏗️ System Architecture
+
+```mermaid
+flowchart TD
+    MAIN[Main Execution Loop]
+    CPU[CPU]
+    MEM[Memory Bus]
+    TIMER[Timer]
+    PPU[Picture Processing Unit]
+    DMA[VRAM DMA Controller]
+    CART[Cartridge Controllers]
+    INPUT[Joypad Input]
+    FB[Framebuffer]
+    MAIN --> CPU
+    MAIN --> TIMER
+    MAIN --> PPU
+    MAIN --> DMA
+    CPU <--> MEM
+    MEM <--> CART
+    MEM <--> PPU
+    MEM <--> TIMER
+    MEM <--> DMA
+    MEM <--> INPUT
+    PPU --> FB
+    FB --> SDL[SDL2 Window]
+    FB --> PNG[PNG Output]
+```
+
+## 🎨 PPU Rendering Pipeline
+
+The PPU combines Background, Window and Object pixels during Mode 3. Sprite selection currently occurs at the transition from Mode 2 to Mode 3 rather than progressively during Mode 2.
+
+```mermaid
+flowchart TD
+    BG[Background and Window Tile Maps] --> FETCH[Background Fetcher]
+    FETCH --> DECODE[2BPP Decoding]
+    DECODE --> BGFIFO[Background FIFO - 16 Pixels]
+    OAM[Object Attribute Memory] --> SELECT[Scanline Sprite Selection]
+    SELECT --> SF[Sprite Fetcher]
+    SF --> OBJFIFO[Object FIFO - 8 Pixels]
+    BGFIFO --> MIXER[Pixel Priority Mixer]
+    OBJFIFO --> MIXER
+    MIXER --> PALETTE[DMG / CGB Palette Resolution]
+    PALETTE --> FB[Framebuffer - 160x144]
+    FB --> OUTPUT[SDL2 / PNG Output]
+```
+
+| Module | Responsibility |
+|---|---|
+| `fetcher.c` | Background/Window map fetching, tile attributes and bitplane decoding |
+| `fifo.c` | Background pixel buffering |
+| `sprite_fetcher.c` | Scanline sprite selection, sprite fetching and decoding |
+| `obj_fifo.c` | Object buffering, alignment and overlapping sprite priority |
+| `pixel_mixer.c` | Background/Object visibility and priority |
+| `ppu.c` | LCD modes, pipeline scheduling and framebuffer output |
 
 ## 🧠 How it works
 
@@ -408,7 +508,7 @@ Two transfer modes are currently supported:
 
 During DMA stalls, the CPU stops executing instructions while the timer and PPU continue advancing.
 
-**Current limitations:** Data copying is currently performed instantaneously with subsequent CPU stall accounting. Progressive DMA transfers, precise bus timing, and full hardware accuracy remain under development.
+**Progressive DMA:** The implementation transfers one byte every two PPU dots. Each 16-byte block takes 32 dots (32 normal-speed or 64 double-speed CPU T-cycles). Exact bus arbitration and instruction-level synchronization remain incomplete.
 
 ### Memory bus
 
@@ -422,6 +522,7 @@ The Game Boy CPU sees a single 64 KB address space, but each range of addresses 
 | `0xC000`–`0xDFFF` | WRAM (eight banks on Color) |
 | `0xE000`–`0xFDFF` | Echo RAM (mirror of WRAM) |
 | `0xFE00`–`0xFE9F` | OAM (sprites) |
+| `0xFEA0`–`0xFEFF` | Unusable region |
 | `0xFF00`–`0xFF7F` | I/O registers |
 | `0xFF80`–`0xFFFE` | HRAM |
 | `0xFFFF` | Interrupt enable register |
@@ -447,7 +548,7 @@ The CPU uses the registers `A`, `F`, `B`, `C`, `D`, `E`, `H`, `L`, plus `SP` and
 | 5 | `H` | Half-carry |
 | 4 | `C` | Carry |
 
-`cpu_step` first services any pending interrupt, then fetches an opcode, decodes it, executes it, and returns the cycles spent. Most opcodes are decoded from their bit patterns instead of one `case` each, which is why the whole instruction set fits in about 600 lines.
+`cpu_step` first services any pending interrupt, then fetches an opcode, decodes it, executes it, and returns the cycles spent. Most opcodes are decoded from their bit patterns instead of one `case` each, which keeps the decoder compact.
 
 ### Timer
 
@@ -455,42 +556,132 @@ The CPU uses the registers `A`, `F`, `B`, `C`, `D`, `E`, `H`, `L`, plus `SP` and
 
 ### PPU
 
-Each line takes 456 dots and goes through three modes (OAM scan, drawing, and HBlank), and a frame is 154 lines (144 visible plus 10 of VBlank), or 70224 dots. At the end of the drawing mode each line is rendered in three layers: background, window, and sprites (up to 10 per line, with the DMG priority rules). The PPU also raises the VBlank interrupt and the STAT interrupts (HBlank, VBlank, OAM, and `LYC=LY`).
+Each scanline lasts 456 dots and each frame contains 154 scanlines (144 visible and 10 VBlank), totaling 70,224 dots.
 
-Known simplifications: mode 3 always lasts 172 dots, and the CPU can access VRAM and OAM at any time.
+| Mode | Name | Function |
+|---|---|---|
+| 0 | HBlank | Horizontal blanking and HDMA triggering |
+| 1 | VBlank | Vertical blanking |
+| 2 | OAM Scan | 80-dot sprite selection period |
+| 3 | Drawing | Pixel fetching, buffering and composition |
 
-The PPU development has been expanded with dedicated FIFO and Fetcher components, establishing the foundation for a more accurate pixel-fetchin pipeline.
+The renderer uses a 16-pixel Background FIFO and an 8-pixel Object FIFO. The background fetcher advances through tile, low-byte, high-byte and push stages, using a dot-based state machine. It stalls when the FIFO cannot accept eight more pixels. CGB tile attributes preserve palette, VRAM bank, X/Y flip and priority bits.
 
-- **PPU FIFO**: Implementation of a 16-pixel circular FIFO buffer.
-- **Pixel metadata**: Each FIFO entry stores color ID, palette, priority, VRAM bank, object identification, background priority, and OAM index.
-- **FIFO operations**: Initialization, clearing, push, pop, peak, overflow protection, and circular buffer management.
-- **Pixel Fetcher**: Dedicated state machine with tile fetching, low-byte fetching, high-byte fetching, and pixel pushing stages.
-- **Two-dot fetch stages**: Each fetching stage advances according to PPU dot timing.
-- **Tile Map Fetching**: Background and Window tile map selection through LCDC registers.
-- **Tile Data Addressing**: Support for both signed and unsigned tile addressing modes.
-- **CGB Tile Attributes**: Palette selection, VRAM bank selection, horizontal and vertical flapping, and background priority.
-- **Pixel Decoding**: Conversion of two bitplanes into eight individual color IDs.
-- **FIFO Push Stalling**: Fetcher waits when the background FIFO contains more than eight pixels.
+The sprite fetcher uses a six-dot base timing model. The Pixel Priority Mixer resolves Background and Object visibility, then the PPU resolves palette colors and writes the framebuffer. Mode 3 duration varies with the pipeline's stalls and alignment. CPU VRAM/OAM access is restricted according to PPU mode. STAT and VBlank interrupts, LCD transitions, and HBlank DMA synchronization are implemented with remaining timing limitations.
 
-## 🗺️ Roadmap
+## 🎮 ROM Compatibility
 
-- [x] Load the ROM and read its header
+| ROM | Platform | Category | Recorded status |
+|---|---|---|---|
+| Blargg CPU Instructions | DMG / CGB | CPU test | 11 individual ROMs previously passed |
+| dmg-acid2 | DMG | Graphics test | Previously reported passing |
+| cgb-acid2 | CGB | Graphics test | Validation pending |
+| Tetris | DMG | Commercial | Previously tested |
+| Pokémon Gold Version | DMG / CGB | Commercial | Previously playable |
+| Donald Duck - Goin' Quackers | CGB | Commercial | Earlier screenshot available; revalidation pending |
+| Rayman | CGB | Commercial | Earlier graphical issues; revalidation pending |
+
+These are historical observations, not a fresh compatibility certification of the current build.
+
+## ⚠️ Known Limitations
+
+### Graphics and timing
+
+- Sprite selection is not progressive during Mode 2.
+- Sprite fetch timing uses a simplified six-dot model.
+- Exact Mode 3 penalties and dot-level bus arbitration remain incomplete.
+- CGB Palette RAM auto-increment on blocked Mode 3 writes requires hardware-accuracy review.
+- Full CGB compatibility is not guaranteed.
+
+### DMA and core hardware
+
+- Progressive OAM DMA is not implemented.
+- VRAM DMA synchronization remains instruction-granular in parts of the execution loop.
+- Legacy HDMA and PPU integration tests need updating.
+- Additional CPU, timer and hardware edge-case validation is needed.
+
+### Audio and cartridge support
+
+- APU emulation is not implemented.
+- Battery-backed RAM persistence and save files are not implemented.
+- Complete MBC3 RTC behavior and broader cartridge compatibility remain unfinished.
+
+## 🗺️ Development Roadmap
+
+### CPU and core hardware
+
+- [x] ROM loading and header parsing
 - [x] Memory bus
-- [x] CPU structure and first opcodes
-- [x] Implement all opcodes (including the `0xCB` prefix)
-- [x] Pass Blargg's `cpu_instrs` tests (the 11 individual ROMs)
-- [x] Timer and interrupts
-- [x] PPU for the DMG: background, window, and sprites (`dmg-acid2`)
-- [x] PNG screenshots and an optional SDL2 window
-- [x] Game Boy Color groundwork: VRAM/WRAM banks and speed switch
-- [x] Joypad input via keyboard and SDL2 game controllers (PS4 DualShock 4 tested over USB)
-- [x] MBC1, MBC3, and MBC5 cartridge support (initial bank switching implementation)
-- [x] Run commercial games reliably, including Tetris
-- [x] Accurate cycle counting (`instr_timing`)
-- [x] Game Boy Color video: palettes, tile attributes, and HDMA (`cgb-acid2`)
-- [ ] Audio (APU)
-- [ ] Battery-backed RAM persistence and save files
-- [ ] Complete MBC3 RTC behavior and broader cartridge compatibility
+- [x] CPU instruction set and CB-prefixed instructions
+- [x] Interrupt handling and timer
+- [x] Blargg CPU instruction tests (previous validation)
+- [ ] Extended instruction timing and hardware edge-case validation
+
+### Picture Processing Unit
+
+- [x] DMG Background, Window and Object rendering
+- [x] STAT and VBlank interrupts
+- [x] Background FIFO and Background Fetcher
+- [x] Object FIFO and Sprite Fetcher
+- [x] Pixel Priority Mixer
+- [x] Sprite Pipeline Integration
+- [x] CGB Palette RAM and Tile Attributes
+- [x] CGB OPRI and master priority
+- [ ] Progressive OAM Scan
+- [ ] Variable Sprite Fetch Penalties
+- [ ] Hardware-accurate Mode 3 timing
+- [ ] Palette RAM Mode 3 auto-increment accuracy
+- [ ] CGB Acid2 validation
+- [ ] Extended PPU timing validation
+
+### DMA controllers
+
+- [x] Progressive GDMA and HBlank DMA
+- [x] CPU suspension during active blocks
+- [x] VRAM bank selection and HDMA cancellation
+- [ ] Legacy HDMA test updates
+- [ ] Progressive OAM DMA
+- [ ] DMA bus arbitration and timing edge cases
+
+### Cartridge controllers
+
+- [x] MBC1, MBC3 and MBC5 bank switching
+- [ ] Battery-backed RAM persistence
+- [ ] Save file management
+- [ ] Complete MBC3 RTC behavior
+
+### Audio Processing Unit
+
+- [ ] Pulse channels 1 and 2
+- [ ] Wave channel
+- [ ] Noise channel
+- [ ] Frame sequencer
+- [ ] Audio mixer and SDL2 output
+
+### Testing and infrastructure
+
+- [x] Native C test executables
+- [x] pytest and ctypes integration
+- [x] Automatic source discovery in updated test harnesses
+- [x] PPU regression tests
+- [x] Exhaustive pixel priority validation
+- [x] 130 passing tests across 11 suites
+- [ ] Controller hardware revalidation
+- [ ] Unified test runner
+- [ ] GitHub Actions CI
+- [ ] AddressSanitizer and UndefinedBehaviorSanitizer validation
+- [ ] Mooneye Test Suite integration
+
+### Additional features
+
+- [x] SDL2 window and PNG screenshots
+- [x] Keyboard and SDL2 controller input
+- [x] DualShock 4 USB support (previous validation)
+- [ ] Boot ROM support
+- [ ] Save states
+- [ ] Debugger
+- [ ] Tile, palette and OAM viewers
+- [ ] Serial link emulation
 
 ## 🤝 Contributing
 
@@ -504,7 +695,7 @@ Feel free to open an issue or a pull request. Please keep in mind that I'm doing
 
 ## ⚖️ Legal notice
 
-This project is an emulator and **does not include any ROMs or Nintendo code**. Emulating is legal, but distributing commercial ROMs is not. Use only test ROMs, homebrew, or dumps of cartridges you own.
+This project is an emulator and is intended to contain no commercial ROMs or proprietary Nintendo code. Use lawfully obtained test ROMs, homebrew, or cartridge dumps where permitted by applicable law. Do not distribute copyrighted ROMs without authorization.
 
 *Game Boy is a trademark of Nintendo. This project is not affiliated with or endorsed by Nintendo.*
 
@@ -516,6 +707,14 @@ This project is an emulator and **does not include any ROMs or Nintendo code**. 
 - [dmg-acid2](https://github.com/mattcurrie/dmg-acid2): PPU test ROM
 - [Gameboy Doctor](https://github.com/robert/gameboy-doctor): CPU log comparison tool
 - [SameBoy](https://github.com/LIJI32/SameBoy) and [Gambatte](https://github.com/sinamas/gambatte): reference emulators
+
+- [Game Boy: Complete Technical Reference](https://gekkio.fi/files/gb-docs/gbctr.pdf)
+- [Mooneye Test Suite](https://github.com/Gekkio/mooneye-test-suite)
+- [CGB Acid2](https://github.com/mattcurrie/cgb-acid2)
+- [GBDev](https://gbdev.io/)
+- [SDL2 Documentation](https://wiki.libsdl.org/SDL2/FrontPage)
+- [pytest Documentation](https://docs.pytest.org/)
+- [Python ctypes Documentation](https://docs.python.org/3/library/ctypes.html)
 
 ## 📄 License
 
