@@ -15,7 +15,8 @@ Written by **ChaseWright12**.
 ![Build](https://img.shields.io/badge/build-make-4EAA25?style=for-the-badge&logo=gnu&logoColor=white)
 ![DualShock 4](https://img.shields.io/badge/DualShock%204-supported-2ea44f?style=for-the-badge)
 ![Controllers](https://img.shields.io/badge/SDL2-game%20controllers-2ea44f?style=for-the-badge)
-![Tests](https://img.shields.io/badge/tests-130%20passing-2ea44f?style=for-the-badge)
+![Tests](https://img.shields.io/badge/tests-180%20passing-2ea44f?style=for-the-badge)
+![APU](https://img.shields.io/badge/APU-core%20tested-orange?style=for-the-badge)
 ![Testing](https://img.shields.io/badge/Python-pytest-3776AB?style=for-the-badge&logo=python&logoColor=white)
 ![Graphics](https://img.shields.io/badge/Graphics-SDL2-3178C6?style=for-the-badge)
 ![DMG](https://img.shields.io/badge/DMG-supported-2ea44f?style=for-the-badge)
@@ -34,13 +35,15 @@ Written by **ChaseWright12**.
 
 > ⚠️ **Work in progress.** Chase Boy Emulator is an open-source hardware emulation project under active development. It implements the CPU, memory bus, timer, cartridge bank controllers, DMG/CGB graphics, progressive VRAM DMA, and a modular pixel rendering pipeline.
 >
-> The graphics architecture integrates a Background Fetcher, Background FIFO, Sprite Fetcher, Object FIFO, and a unified DMG/CGB Pixel Priority Mixer. The latest recorded validation includes **130 passing automated tests across 11 suites**.
+> The graphics architecture integrates a Background Fetcher, Background FIFO, Sprite Fetcher, Object FIFO, and a unified DMG/CGB Pixel Priority Mixer. The latest recorded validation includes **180 passing automated tests across 13 suites**.
+>
+> Progressive OAM scanning and the initial APU register interface have also been developed. The audio core has 30 passing tests, while waveform generation, timing integration and audio output remain development goals. Five GitHub Actions workflow files have been added locally; their execution results have not yet been verified.
 >
 > Complete hardware timing accuracy, CGB compatibility, audio, and save persistence remain unfinished. Commercial game compatibility is not guaranteed.
 
 ## Contents
 
-[About](#-about) · [Screenshots](#-screenshots) · [Current Status](#-current-status) · [Hardware](#-hardware-specifications) · [Build](#-building-and-running) · [Testing](#-testing) · [Architecture](#-system-architecture) · [PPU Pipeline](#-ppu-rendering-pipeline) · [Compatibility](#-rom-compatibility) · [Limitations](#-known-limitations) · [Roadmap](#-development-roadmap)
+[About](#-about) · [Screenshots](#-screenshots) · [Current Status](#-current-status) · [Hardware](#-hardware-specifications) · [Build](#-building-and-running) · [Testing](#-testing) · [Architecture](#-system-architecture) · [PPU Pipeline](#-ppu-rendering-pipeline) · [Audio](#-audio-processing-unit) · [CI/CD](#-continuous-integration-and-release) · [Compatibility](#-rom-compatibility) · [Limitations](#-known-limitations) · [Roadmap](#-development-roadmap)
 
 ## 📖 About
 
@@ -74,6 +77,10 @@ The emulator successfully executing Blargg's CPU instruction tests.
 |:---:|:---:|
 | <img src="./docs/images/pokemon_screenshot_chaseboyemulator.png" width="320"> | <img src="./docs/images/quackers.png" width="320"> |
 
+| Rayman |
+|:---:|
+<img src="./docs/images/rayman.png" width="320"> |
+
 </div>
 
 These screenshots document earlier rendering results. Full game compatibility is not guaranteed, and the latest build has not been revalidated against every ROM shown.
@@ -105,13 +112,19 @@ These screenshots document earlier rendering results. Full game compatibility is
 | CGB Tile Attributes | 🧪 | Palette, VRAM bank, X/Y flipping and BG priority |
 | CGB Double Speed | ✅ | KEY1 speed switching |
 | Progressive GDMA/HDMA | 🧪 | Progressive byte transfers and CPU suspension |
-| Progressive OAM Scan | ⬜ | Dot-based sprite selection during Mode 2 |
+| Progressive OAM Scan | 🧪 | Dot-based OAM selection module; 20 recorded passing tests |
 | Variable Sprite Fetch Penalties | ⬜ | Hardware-oriented Mode 3 timing |
 | Progressive OAM DMA | ⬜ | Incremental OAM transfers |
 | Cycle-accurate PPU | 🚧 | Hardware timing improvements |
 | SDL2 Graphics | ✅ | Interactive window and PNG screenshots |
 | Joypad Input | 🧪 | Keyboard and SDL2 controller input |
-| APU | ⬜ | Pulse, wave and noise channels |
+| APU core | 🧪 | NR10–NR52, Wave RAM, DAC, channel status and basic length counters; 30 passing tests |
+| APU memory bus integration | ⬜ | CPU access to the audio register interface still to be verified |
+| Frame Sequencer | 🚧 | Module files prepared; DIV synchronization pending validation |
+| Pulse, Wave and Noise channels | 🚧 | Module and test files prepared; waveform generation not yet validated |
+| Stereo audio mixer | 🚧 | Module and test files prepared; sample mixing not yet validated |
+| SDL2 audio output | ⬜ | Audio buffering, resampling and playback pending |
+| GitHub Actions | 🚧 | Five workflow files added locally; execution pending verification |
 | Save Persistence | ⬜ | Battery-backed cartridge RAM |
 | MBC3 RTC | 🚧 | Complete RTC behavior pending |
 
@@ -184,6 +197,8 @@ make SDL=1     # SDL2 window and game controller support
 # 3. Run with a ROM
 ./gbemu path/to/rom.gb
 ```
+
+The Makefile includes the APU, PPU, DMA and cartridge source directories. SDL2 compiler and linker flags are obtained through `sdl2-config`. Clean before switching build modes.
 
 To remove the generated executable:
 
@@ -263,15 +278,19 @@ The project combines Python, pytest, ctypes, and native C assertions. Test harne
 | Progressive HDMA | 6 | Passing |
 | Palette RAM | 11 | Passing |
 | Joypad Input | 5 | Passing |
-| **Total** | **130** | **130/130** |
+| Progressive OAM Scan | 20 | Passing |
+| APU Core | 30 | Passing |
+| **Total** | **180** | **180/180** |
 
-The Pixel Priority Mixer includes an exhaustive matrix of 512 priority combinations, counted as one test. Results were recorded across multiple local runs on November 29–30, 2026; this is not a live CI badge or a measure of complete hardware accuracy.
+The Pixel Priority Mixer includes an exhaustive matrix of 512 priority combinations, counted as one test. Results were recorded across multiple local runs through December 2, 2026. The APU core suite most recently reported `30 passed in 0.62s`. The total is historical, not a fresh full regression run or a live CI badge.
 
 | Pending suite | Status |
 |---|---|
 | Legacy HDMA | Update for progressive transfer model |
 | HDMA and PPU integration | Update for progressive transfer model |
 | DualShock | Hardware revalidation pending |
+| APU Pulse, Wave, Noise and Mixer | Test files present; results not yet recorded |
+| Frame Sequencer and APU bus integration | Further tests needed |
 
 ### Running Automated Tests
 
@@ -283,7 +302,9 @@ python3 -m pytest -v --tb=short \
     tests/test_ppu_fifo.py \
     tests/test_ppu_fetcher.py \
     tests/test_ppu_pipeline.py \
-    tests/test_ppu_rendering.py
+    tests/test_ppu_rendering.py \
+    tests/test_oam_scan.py \
+    tests/test_apu.py
 ```
 
 Run the standalone native test harnesses separately:
@@ -298,11 +319,11 @@ python3 tests/test_palette_ram.py && \
 python3 tests/test_input.py --source src/input.c
 ```
 
-The pytest-based files must be run through pytest; executing them directly does not run their test functions.
+Use pytest for fixture-based suites. Standalone native harnesses have separate entry points. The new audio channel test files are not included in the validated total until their implementations and results are confirmed.
 
 ### Sprite Pipeline Validation
 
-The integrated sprite pipeline is validated by 68 tests (included in the total of 130): 9 Object FIFO tests, 13 Sprite Fetcher tests, 23 Pixel Mixer tests, and 23 integration tests.
+The integrated sprite pipeline is validated by 68 tests (included in the total of 180): 9 Object FIFO tests, 13 Sprite Fetcher tests, 23 Pixel Mixer tests, and 23 integration tests.
 
 - [x] Circular FIFO operations, transparency, alignment and clipping
 - [x] Scanline selection and ten-sprite limit
@@ -313,8 +334,38 @@ The integrated sprite pipeline is validated by 68 tests (included in the total o
 - [x] SCX and Window alignment
 - [x] Integrated Mode 3 rendering and six-dot base fetch timing
 - [x] Scanline and LCD reset behavior
-- [ ] Progressive OAM scanning
+- [x] Progressive OAM scanning module (20 separate tests)
 - [ ] Hardware-accurate variable sprite fetch penalties
+
+### Progressive OAM Scan Tests
+
+The OAM scan module models the 80-dot Mode 2 selection period, examining OAM entries progressively and retaining up to ten sprites for a visible scanline. The module has 20 recorded passing tests. Full pipeline timing and interaction with OAM DMA still require validation.
+
+```bash
+python3 -m pytest tests/test_oam_scan.py -v --tb=short
+```
+
+### APU Core Tests
+
+The initial audio register interface is tested independently of SDL2 and the main emulator loop. Each case runs a native C harness compiled by the pytest session fixture.
+
+```bash
+python3 -m pytest tests/test_apu.py -v --tb=short
+```
+
+| Area | Cases |
+|---|---:|
+| Initialization and reset | 3 |
+| Address handling | 3 |
+| Power control | 5 |
+| Register masks | 2 |
+| Wave RAM | 3 |
+| Channel triggering, status and DAC | 7 |
+| Length counters | 6 |
+| Mixer registers | 1 |
+| **Total** | **30** |
+
+The tests cover the current register model, not audible output or every hardware timing quirk. Additional files `test_apu_pulse.py`, `test_apu_wave.py`, `test_apu_noise.py` and `test_apu_mixer.py` are present in the working tree; no passing results have been recorded for them yet.
 
 ### CGB VRAM DMA Tests
 
@@ -362,6 +413,7 @@ Check the printed cartridge type and test ROM behavior. MBC3 RTC ticking/latchin
 | OPRI | Coordinate-based or OAM-index-based object priority |
 | Pixel Priority Mixer | Unified DMG/CGB pixel visibility and priority resolution |
 | Sprite pipeline | Sprite Fetcher and Object FIFO integrated into Mode 3 |
+| Progressive OAM scan | Dedicated dot-based sprite selection module |
 | Dynamic Mode 3 | Rendering duration varies with pipeline stalls |
 | VRAM DMA | Progressive GDMA and HBlank DMA, registers `0xFF51`–`0xFF55` |
 | DMA timing | One byte per two dots; 32 dots per block |
@@ -374,11 +426,25 @@ Full CGB compatibility and exact hardware timing remain development goals.
 
 ```text
 gbemu/
+├── .github/
+│   └── workflows/
+│       ├── build.yml
+│       ├── integration-tests.yml
+│       ├── release.yml
+│       ├── sanitizers.yml
+│       └── unit-tests.yml
 ├── Makefile
 ├── README.md
 ├── docs/
 │   └── images/
 ├── src/
+│   ├── apu/
+│   │   ├── apu.c / apu.h
+│   │   ├── frame_sequencer.c / frame_sequencer.h
+│   │   ├── mixer.c / mixer.h
+│   │   ├── noise.c / noise.h
+│   │   ├── pulse.c / pulse.h
+│   │   └── wave.c / wave.h
 │   ├── cartridge/
 │   │   ├── cartridge.c / cartridge.h
 │   │   ├── mbc1.c / mbc1.h
@@ -389,6 +455,7 @@ gbemu/
 │   ├── ppu/
 │   │   ├── fifo.c / fifo.h
 │   │   ├── fetcher.c / fetcher.h
+│   │   ├── oam_scan.c / oam_scan.h
 │   │   ├── obj_fifo.c / obj_fifo.h
 │   │   ├── sprite_fetcher.c / sprite_fetcher.h
 │   │   ├── pixel_mixer.c / pixel_mixer.h
@@ -405,11 +472,17 @@ gbemu/
     ├── conftest.py
     ├── make_joytest.py
     ├── ppu_test_utils.py
+    ├── test_apu.py
+    ├── test_apu_mixer.py
+    ├── test_apu_noise.py
+    ├── test_apu_pulse.py
+    ├── test_apu_wave.py
     ├── test_dualshock.py
     ├── test_hdma.py
     ├── test_hdma_ppu.py
     ├── test_hdma_progressive.py
     ├── test_input.py
+    ├── test_oam_scan.py
     ├── test_obj_fifo.py
     ├── test_palette_ram.py
     ├── test_pixel_mixer.py
@@ -421,10 +494,10 @@ gbemu/
     └── test_sprite_pipeline.py
 ```
 
-Generated executables, local ROMs, virtual environments, and caches are omitted from this overview.
+Generated executables, local ROMs, virtual environments, backup files, and caches are omitted from this overview.
 
 ## 🏗️ System Architecture
-I used [Mermaid](https://mermaid.js.org/) to visualize how the emulator's hardware components interact with each other.
+I used [Mermaid](https://mermaid.js.org/) to visualize how the emulator's hardware components interact with each other. Dashed links show planned or not yet validated audio connections.
 ```mermaid
 flowchart TD
     MAIN[Main Execution Loop]
@@ -436,6 +509,7 @@ flowchart TD
     CART[Cartridge Controllers]
     INPUT[Joypad Input]
     FB[Framebuffer]
+    APU[APU Core]
     MAIN --> CPU
     MAIN --> TIMER
     MAIN --> PPU
@@ -446,6 +520,8 @@ flowchart TD
     MEM <--> TIMER
     MEM <--> DMA
     MEM <--> INPUT
+    MEM -.-> APU
+    TIMER -.-> APU
     PPU --> FB
     FB --> SDL[SDL2 Window]
     FB --> PNG[PNG Output]
@@ -453,14 +529,14 @@ flowchart TD
 
 ## 🎨 PPU Rendering Pipeline
 
-The PPU combines Background, Window and Object pixels during Mode 3. Sprite selection currently occurs at the transition from Mode 2 to Mode 3 rather than progressively during Mode 2.
+The PPU combines Background, Window and Object pixels during Mode 3. The new OAM scan module models progressive sprite selection during Mode 2. Its standalone behavior has been tested; complete integration timing still needs regression validation.
 
 ```mermaid
 flowchart TD
     BG[Background and Window Tile Maps] --> FETCH[Background Fetcher]
     FETCH --> DECODE[2BPP Decoding]
     DECODE --> BGFIFO[Background FIFO - 16 Pixels]
-    OAM[Object Attribute Memory] --> SELECT[Scanline Sprite Selection]
+    OAM[Object Attribute Memory] --> SELECT[Progressive OAM Scan - Mode 2]
     SELECT --> SF[Sprite Fetcher]
     SF --> OBJFIFO[Object FIFO - 8 Pixels]
     BGFIFO --> MIXER[Pixel Priority Mixer]
@@ -474,10 +550,73 @@ flowchart TD
 |---|---|
 | `fetcher.c` | Background/Window map fetching, tile attributes and bitplane decoding |
 | `fifo.c` | Background pixel buffering |
-| `sprite_fetcher.c` | Scanline sprite selection, sprite fetching and decoding |
+| `oam_scan.c` | Progressive OAM scanning and scanline sprite selection |
+| `sprite_fetcher.c` | Sprite fetching and decoding |
 | `obj_fifo.c` | Object buffering, alignment and overlapping sprite priority |
 | `pixel_mixer.c` | Background/Object visibility and priority |
 | `ppu.c` | LCD modes, pipeline scheduling and framebuffer output |
+
+## 🔊 Audio Processing Unit
+
+I started the APU by implementing the register interface and channel state before working on actual sound generation. This lets me test the basic hardware behavior without needing an audio device.
+
+| Register range | Purpose |
+|---|---|
+| `0xFF10`–`0xFF14` | Channel 1: pulse and frequency sweep |
+| `0xFF16`–`0xFF19` | Channel 2: pulse |
+| `0xFF1A`–`0xFF1E` | Channel 3: programmable wave |
+| `0xFF20`–`0xFF23` | Channel 4: noise |
+| `0xFF24`–`0xFF25` | Master volume and stereo routing |
+| `0xFF26` | APU power and channel status |
+| `0xFF30`–`0xFF3F` | 16-byte Wave RAM |
+
+### Audio architecture
+
+The following diagram shows the intended audio pipeline. Only the core register and channel-state layer is currently confirmed by the 30-test suite.
+
+```mermaid
+flowchart TD
+    BUS[Memory Bus] -.-> CORE[APU Core - Register Interface]
+    DIV[DIV Timer] -.-> FS[Frame Sequencer]
+    FS -.-> LEN[Length Counter]
+    FS -.-> ENV[Volume Envelope]
+    FS -.-> SW[Frequency Sweep]
+    CORE -.-> P1[Pulse Channel 1]
+    CORE -.-> P2[Pulse Channel 2]
+    CORE -.-> W[Wave Channel]
+    CORE -.-> N[Noise Channel]
+    P1 -.-> MIX[Stereo Mixer]
+    P2 -.-> MIX
+    W -.-> MIX
+    N -.-> MIX
+    MIX -.-> RES[Resampling and Buffering]
+    RES -.-> SDL[SDL2 Audio Output]
+```
+
+| Module | Responsibility | Recorded status |
+|---|---|---|
+| `apu.c` | Register masks, power, DAC, channel triggers, basic length counters and Wave RAM | 30 tests passing |
+| `frame_sequencer.c` | Length, envelope and sweep timing | Prepared; validation pending |
+| `pulse.c` | Two pulse channels and duty cycles | Prepared; validation pending |
+| `wave.c` | Programmable waveform playback | Prepared; validation pending |
+| `noise.c` | LFSR-based noise generation | Prepared; validation pending |
+| `mixer.c` | Stereo routing and sample mixing | Prepared; validation pending |
+
+The intended frame sequencer runs at 512 Hz, with length counters at 256 Hz, sweep at 128 Hz and envelope at 64 Hz. Synchronization with DIV, including CGB double-speed behavior, remains to be validated. The basic core does not yet establish audible game sound.
+
+## ⚙️ Continuous Integration and Release
+
+The working tree now contains five GitHub Actions workflow files. Their intended responsibilities are listed below; actual triggers, build matrices, artifacts and successful runs still need verification after committing the workflows.
+
+| Workflow | Intended responsibility |
+|---|---|
+| [`build.yml`](.github/workflows/build.yml) | Compile and check emulator builds |
+| [`unit-tests.yml`](.github/workflows/unit-tests.yml) | Run component-level automated tests |
+| [`integration-tests.yml`](.github/workflows/integration-tests.yml) | Validate interactions between emulator modules |
+| [`sanitizers.yml`](.github/workflows/sanitizers.yml) | Check memory and undefined-behavior issues |
+| [`release.yml`](.github/workflows/release.yml) | Automate release preparation and build artifacts |
+
+[View GitHub Actions](https://github.com/chasewright12/gbemu/actions) after the workflows are pushed. A passing local test suite is not the same as a successful CI run.
 
 ## 🧠 How it works
 
@@ -587,7 +726,7 @@ These are historical observations, not a fresh compatibility certification of th
 
 ### Graphics and timing
 
-- Sprite selection is not progressive during Mode 2.
+- Progressive OAM scan is implemented as a module; full pipeline and DMA interaction timing still need regression validation.
 - Sprite fetch timing uses a simplified six-dot model.
 - Exact Mode 3 penalties and dot-level bus arbitration remain incomplete.
 - CGB Palette RAM auto-increment on blocked Mode 3 writes requires hardware-accuracy review.
@@ -602,7 +741,8 @@ These are historical observations, not a fresh compatibility certification of th
 
 ### Audio and cartridge support
 
-- APU emulation is not implemented.
+- The APU register core is tested, but bus and DIV integration, channel waveform generation, mixing, resampling and SDL2 audio playback are not yet validated.
+- Wave RAM access during playback and length-counter timing quirks require further hardware tests.
 - Battery-backed RAM persistence and save files are not implemented.
 - Complete MBC3 RTC behavior and broader cartridge compatibility remain unfinished.
 
@@ -627,7 +767,8 @@ These are historical observations, not a fresh compatibility certification of th
 - [x] Sprite Pipeline Integration
 - [x] CGB Palette RAM and Tile Attributes
 - [x] CGB OPRI and master priority
-- [ ] Progressive OAM Scan
+- [x] Progressive OAM Scan module (20 tests)
+- [ ] Full OAM scan pipeline timing validation
 - [ ] Variable Sprite Fetch Penalties
 - [ ] Hardware-accurate Mode 3 timing
 - [ ] Palette RAM Mode 3 auto-increment accuracy
@@ -652,11 +793,21 @@ These are historical observations, not a fresh compatibility certification of th
 
 ### Audio Processing Unit
 
-- [ ] Pulse channels 1 and 2
-- [ ] Wave channel
-- [ ] Noise channel
-- [ ] Frame sequencer
-- [ ] Audio mixer and SDL2 output
+- [x] APU core and NR10–NR52 register interface
+- [x] Power control, channel status, DAC and trigger behavior
+- [x] Basic length counters and Wave RAM
+- [x] 30 passing APU core tests
+- [x] Frame sequencer, pulse, wave, noise and mixer module files prepared
+- [x] Pulse, wave, noise and mixer test files prepared
+- [ ] Memory bus integration validation
+- [ ] DIV-synchronized frame sequencer
+- [ ] Volume envelope and frequency sweep
+- [ ] Pulse channels 1 and 2 waveform validation
+- [ ] Wave channel playback validation
+- [ ] Noise channel and LFSR validation
+- [ ] Stereo mixer validation
+- [ ] Audio resampling, buffering and SDL2 output
+- [ ] Audio hardware test ROMs
 
 ### Testing and infrastructure
 
@@ -665,10 +816,11 @@ These are historical observations, not a fresh compatibility certification of th
 - [x] Automatic source discovery in updated test harnesses
 - [x] PPU regression tests
 - [x] Exhaustive pixel priority validation
-- [x] 130 passing tests across 11 suites
+- [x] 180 passing tests across 13 suites
 - [ ] Controller hardware revalidation
 - [ ] Unified test runner
-- [ ] GitHub Actions CI
+- [x] Five GitHub Actions workflow files prepared locally
+- [ ] Verify CI and release workflow execution
 - [ ] AddressSanitizer and UndefinedBehaviorSanitizer validation
 - [ ] Mooneye Test Suite integration
 
@@ -714,6 +866,9 @@ This project is an emulator and is intended to contain no commercial ROMs or pro
 - [GBDev](https://gbdev.io/)
 - [SDL2 Documentation](https://wiki.libsdl.org/SDL2/FrontPage)
 - [pytest Documentation](https://docs.pytest.org/)
+- [Pan Docs — Audio](https://gbdev.io/pandocs/Audio.html)
+- [GitHub Actions Documentation](https://docs.github.com/en/actions)
+- [Mermaid Documentation](https://mermaid.js.org/)
 - [Python ctypes Documentation](https://docs.python.org/3/library/ctypes.html)
 
 ## 📄 License
