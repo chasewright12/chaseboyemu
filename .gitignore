@@ -4,33 +4,167 @@ gbemu
 *.d
 *.a
 *.out
+*.so
+*.so.*
+*.dll
+*.exe
+*.lib
+*.obj
+
+# Build and distribution directories
+build/
+dist/
+release/
+bin/
+obj/
+artifacts/
 
 # Debug files
 *.dSYM/
+*.debug
+*.pdb
 core
+core.*
 vgcore.*
+*.stackdump
 
-# ROM's and saves (DO NOT COMMIT THESE GAMES OR TEST ROM'S FILES)
+# ROMs and save files
+# DO NOT COMMIT COPYRIGHTED ROM FILES
 roms/
+saves/
 *.gb
 *.gbc
+*.gba
 *.sav
+*.srm
+*.rtc
+*.state
 
-# Editors and specific IDE files
-.vscode/
+# Editors and IDE files
+.vscode/*
+!.vscode/settings.json
+!.vscode/extensions.json
 .idea/
 *.swp
+*.swo
 *~
+*.sublime-workspace
+*.sublime-project
+
+# Operating system files
 .DS_Store
-.text
-.txt
+Thumbs.db
+Desktop.ini
+*:Zone.Identifier
+
+# Temporary and backup files
+*.tmp
+*.temp
+*.bak
+*.old
+*.orig
+*.log
+*.text
+*.txt
+!requirements.txt
+!requirements-*.txt
+!CMakeLists.txt
 
 # Python virtual environments
 .venv/
 venv/
+env/
+ENV/
 
-# Python cache
+# Python bytecode and cache
 __pycache__/
-*.pyc
-*.pyo
+*.py[cod]
+*$py.class
 .pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.hypothesis/
+.tox/
+.nox/
+
+# Python packaging
+*.egg-info/
+.eggs/
+*.egg
+pip-wheel-metadata/
+
+# Test reports
+test-results/
+test-reports/
+reports/
+*-results.xml
+junit.xml
+pytest-report.xml
+
+# Code coverage
+.coverage
+.coverage.*
+coverage/
+htmlcov/
+coverage.xml
+*.gcda
+*.gcno
+*.gcov
+*.profraw
+*.profdata
+lcov.info
+
+# Sanitizer reports
+asan.log*
+ubsan.log*
+lsan.log*
+tsan.log*
+msan.log*
+sanitizer-results/
+sanitizer-results.xml
+
+# Static analysis
+scan-build/
+clang-analyzer/
+compile_commands.json
+.cache/
+
+# Node.js and Prettier dependencies
+node_modules/
+.npm/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+.pnpm-store/
+.prettier-cache
+
+# Environment variables and secrets
+.env
+.env.*
+!.env.example
+!.env.template
+*.pem
+*.key
+
+# Generated emulator screenshots
+acid.png
+frame.png
+screenshot.png
+
+# Preserve project documentation images
+!docs/images/
+!docs/images/**
+
+# Preserve formatter configuration
+!.prettierrc
+!.prettierrc.json
+!.prettierignore
+!.clang-format
+!.editorconfig
+!pyproject.toml
+
+# Preserve GitHub Actions workflows
+!.github/
+!.github/workflows/
+!.github/workflows/*.yml
+!.github/workflows/*.yaml

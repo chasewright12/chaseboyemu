@@ -1,0 +1,61 @@
+name: Build
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+    branches: [main, master]
+  workflow_dispatch:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build (${{ matrix.compiler }} - ${{ matrix.mode }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+
+    strategy:
+      fail-fast: false
+      matrix:
+        compiler: [gcc, clang]
+        mode: [headless, sdl2]
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v6
+
+      - name: Install dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential clang libsdl2-dev
+
+      - name: Compiler version
+        run: ${{ matrix.compiler }} --version
+
+      - name: Clean previous build
+        run: make clean
+
+      - name: Build headless emulator
+        if: matrix.mode == 'headless'
+        run: make CC=${{ matrix.compiler }}
+
+      - name: Build SDL2 emulator
+        if: matrix.mode == 'sdl2'
+        run: make CC=${{ matrix.compiler }} SDL=1
+
+      - name: Verify executable
+        run: |
+          test -x gbemu
+          file gbemu
+          ls -lh gbemu
+
+      - name: Upload build artifact
+        uses: actions/upload-artifact@v5
+        with:
+          name: gbemu-${{ matrix.compiler }}-${{ matrix.mode }}-linux
+          path: gbemu
+          retention-days: 14
+          if-no-files-found: error

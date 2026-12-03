@@ -1,0 +1,64 @@
+name: Integration Tests
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+    branches: [main, master]
+  workflow_dispatch:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  integration-tests:
+    name: Hardware Integration Tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v6
+
+      - name: Install dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential libsdl2-dev
+
+      - name: Setup Python
+        uses: actions/setup-python@v6
+        with:
+          python-version: "3.14"
+
+      - name: Install pytest
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install pytest
+
+      - name: Build emulator
+        run: |
+          make clean
+          make SDL=1
+
+      - name: PPU Pipeline and Rendering
+        run: |
+          python -m pytest \
+            tests/test_ppu_pipeline.py \
+            tests/test_ppu_rendering.py \
+            -v --tb=short \
+            --junitxml=ppu-integration-results.xml
+
+      - name: Sprite Pipeline Integration
+        run: python tests/test_sprite_pipeline.py
+
+      - name: Progressive GDMA and HDMA
+        run: python tests/test_hdma_progressive.py
+
+      - name: Upload integration reports
+        if: always()
+        uses: actions/upload-artifact@v5
+        with:
+          name: integration-test-results
+          path: "*-results.xml"
+          retention-days: 14

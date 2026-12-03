@@ -28,6 +28,12 @@ Written by **ChaseWright12**.
 ![Code size](https://img.shields.io/github/languages/code-size/chasewright12/gbemu?style=flat-square)
 ![License](https://img.shields.io/badge/license-MIT-blue?style=flat-square)
 ![PRs](https://img.shields.io/badge/PRs-welcome-brightgreen?style=flat-square)
+<br>
+[![Build](https://github.com/chasewright12/gbemu/actions/workflows/build.yml/badge.svg)](https://github.com/chasewright12/gbemu/actions/workflows/build.yml)
+[![Unit Tests](https://github.com/chasewright12/gbemu/actions/workflows/unit-tests.yml/badge.svg)](https://github.com/chasewright12/gbemu/actions/workflows/unit-tests.yml)
+[![Integration Tests](https://github.com/chasewright12/gbemu/actions/workflows/integration-tests.yml/badge.svg)](https://github.com/chasewright12/gbemu/actions/workflows/integration-tests.yml)
+[![Sanitizers](https://github.com/chasewright12/gbemu/actions/workflows/sanitizers.yml/badge.svg)](https://github.com/chasewright12/gbemu/actions/workflows/sanitizers.yml)
+[![Release](https://img.shields.io/github/v/release/chasewright12/gbemu)](https://github.com/chasewright12/gbemu/releases)
 
 </div>
 

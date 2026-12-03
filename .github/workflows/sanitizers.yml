@@ -1,0 +1,110 @@
+name: Sanitizers
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+    branches: [main, master]
+  workflow_dispatch:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  sanitizers:
+    name: Native Memory and Undefined Behavior Checks
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+
+    env:
+      ASAN_OPTIONS: "detect_leaks=1:halt_on_error=1"
+      UBSAN_OPTIONS: "print_stacktrace=1:halt_on_error=1"
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v6
+
+      - name: Install dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential libsdl2-dev
+
+      - name: Setup Python
+        uses: actions/setup-python@v6
+        with:
+          python-version: "3.14"
+
+      - name: Install pytest
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install pytest
+
+      - name: Build instrumented emulator
+        run: |
+          make clean
+
+          make CC=gcc \
+            CFLAGS="-Wall -Wextra -std=c11 -g3 -O1 \
+            -Isrc -Isrc/cartridge -Isrc/ppu -Isrc/dma -Isrc/apu \
+            -fsanitize=address,undefined \
+            -fno-omit-frame-pointer \
+            -fstack-protector-strong \
+            -fno-sanitize-recover=all \
+            -fno-pie -no-pie"
+
+      - name: Create sanitizer compiler wrapper
+        run: |
+          mkdir -p "$RUNNER_TEMP/sanitizer-bin"
+
+          cat > "$RUNNER_TEMP/sanitizer-bin/gcc" <<'EOF'
+          #!/usr/bin/env bash
+          exec /usr/bin/gcc "$@" \
+            -fsanitize=address,undefined \
+            -fno-omit-frame-pointer \
+            -fno-sanitize-recover=all \
+            -fstack-protector-strong \
+            -fno-pie \
+            -no-pie
+          EOF
+
+          chmod +x "$RUNNER_TEMP/sanitizer-bin/gcc"
+          echo "$RUNNER_TEMP/sanitizer-bin" >> "$GITHUB_PATH"
+
+      - name: Sanitize Object FIFO
+        run: python tests/test_obj_fifo.py
+
+      - name: Sanitize Sprite Fetcher
+        run: python tests/test_sprite_fetcher.py
+
+      - name: Sanitize Pixel Mixer
+        run: python tests/test_pixel_mixer.py
+
+      - name: Sanitize Sprite Pipeline
+        run: python tests/test_sprite_pipeline.py
+
+      - name: Sanitize Progressive HDMA
+        run: python tests/test_hdma_progressive.py
+
+      - name: Sanitize Palette RAM
+        run: python tests/test_palette_ram.py
+
+      - name: Sanitize Input
+        run: |
+          python tests/test_input.py \
+            --source src/input.c \
+            --cc gcc
+
+      - name: Sanitize APU Core
+        run: |
+          python -m pytest tests/test_apu.py \
+            -v --tb=short \
+            --junitxml=sanitizer-results.xml
+
+      - name: Upload sanitizer reports
+        if: always()
+        uses: actions/upload-artifact@v5
+        with:
+          name: sanitizer-results
+          path: sanitizer-results.xml
+          retention-days: 14

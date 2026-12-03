@@ -1,0 +1,120 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: read
+
+jobs:
+  validate-build:
+    uses: ./.github/workflows/build.yml
+
+  validate-unit-tests:
+    uses: ./.github/workflows/unit-tests.yml
+
+  validate-integration-tests:
+    uses: ./.github/workflows/integration-tests.yml
+
+  validate-sanitizers:
+    uses: ./.github/workflows/sanitizers.yml
+
+  package:
+    name: Package Linux Binaries
+    needs:
+      - validate-build
+      - validate-unit-tests
+      - validate-integration-tests
+      - validate-sanitizers
+
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v6
+
+      - name: Install dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential libsdl2-dev
+
+      - name: Create release directories
+        run: |
+          mkdir -p dist/headless
+          mkdir -p dist/sdl2
+          mkdir -p release
+
+      - name: Build headless version
+        run: |
+          make clean
+          make
+          cp gbemu dist/headless/gbemu
+
+      - name: Build SDL2 version
+        run: |
+          make clean
+          make SDL=1
+          cp gbemu dist/sdl2/gbemu
+
+      - name: Include documentation
+        run: |
+          cp README.md dist/headless/
+          cp README.md dist/sdl2/
+
+          if [ -f LICENSE ]; then
+            cp LICENSE dist/headless/
+            cp LICENSE dist/sdl2/
+          fi
+
+      - name: Create release archives
+        env:
+          VERSION: ${{ github.ref_name }}
+        run: |
+          tar -czf "release/gbemu-${VERSION}-linux-x86_64-headless.tar.gz" \
+            -C dist/headless .
+
+          tar -czf "release/gbemu-${VERSION}-linux-x86_64-sdl2.tar.gz" \
+            -C dist/sdl2 .
+
+      - name: Generate SHA-256 checksums
+        run: |
+          cd release
+          sha256sum *.tar.gz > SHA256SUMS.txt
+
+      - name: Upload release packages
+        uses: actions/upload-artifact@v5
+        with:
+          name: release-packages
+          path: release/
+          if-no-files-found: error
+
+  publish:
+    name: Publish GitHub Release
+    needs: package
+    runs-on: ubuntu-24.04
+
+    permissions:
+      contents: write
+
+    steps:
+      - name: Download release packages
+        uses: actions/download-artifact@v5
+        with:
+          name: release-packages
+          path: release/
+
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ github.ref_name }}
+        run: |
+          gh release create "$VERSION" \
+            release/*.tar.gz \
+            release/SHA256SUMS.txt \
+            --repo "$GITHUB_REPOSITORY" \
+            --verify-tag \
+            --title "Chase Boy Emulator $VERSION" \
+            --generate-notes
